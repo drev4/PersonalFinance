@@ -37,8 +37,8 @@ import type { InvestmentResult, InvestmentScenario, YearlyProjection } from '../
 const schema = z.object({
   initialAmount: z.coerce.number<number>().min(0, 'Debe ser 0 o mayor'),
   monthlyContribution: z.coerce.number<number>().min(0, 'Debe ser 0 o mayor'),
-  annualReturn: z.coerce.number<number>().min(0.1, 'Min 0.1%').max(20, 'Max 20%'),
-  years: z.coerce.number<number>().int().min(1, 'Min 1 año').max(50, 'Max 50 años'),
+  annualReturn: z.coerce.number<number>().min(0.1, 'Mínimo 0,1 %').max(20, 'Máximo 20 %'),
+  years: z.coerce.number<number>().int().min(1, 'Mínimo 1 año').max(50, 'Máximo 50 años'),
   inflationRate: z.coerce.number<number>().min(0).max(20),
   showRealValue: z.boolean(),
 });

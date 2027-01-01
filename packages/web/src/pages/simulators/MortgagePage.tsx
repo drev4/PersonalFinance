@@ -38,8 +38,8 @@ import type { MortgageResult, AmortizationRow } from '../../types/api';
 const schema = z
   .object({
     principal: z.coerce.number<number>().positive('Debe ser un valor positivo'),
-    annualRate: z.coerce.number<number>().min(0.1, 'Min 0.1%').max(20, 'Max 20%'),
-    years: z.coerce.number<number>().int().min(5, 'Min 5 años').max(40, 'Max 40 años'),
+    annualRate: z.coerce.number<number>().min(0.1, 'Mínimo 0,1 %').max(20, 'Máximo 20 %'),
+    years: z.coerce.number<number>().int().min(5, 'Mínimo 5 años').max(40, 'Máximo 40 años'),
     isMixed: z.boolean(),
     fixedYears: z.coerce.number<number>().int().min(1).max(30).optional(),
     variableRate: z.coerce.number<number>().min(0.1).max(20).optional(),

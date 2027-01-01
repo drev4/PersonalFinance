@@ -35,13 +35,17 @@ import type { RetirementResult, YearlyProjection } from '../../types/api';
 
 const schema = z
   .object({
-    currentAge: z.coerce.number<number>().int().min(18, 'Min 18 años').max(64, 'Max 64 años'),
-    retirementAge: z.coerce.number<number>().int().min(55, 'Min 55 años').max(70, 'Max 70 años'),
+    currentAge: z.coerce.number<number>().int().min(18, 'Mínimo 18 años').max(64, 'Máximo 64 años'),
+    retirementAge: z.coerce
+      .number<number>()
+      .int()
+      .min(55, 'Mínimo 55 años')
+      .max(70, 'Máximo 70 años'),
     targetMonthlyIncome: z.coerce.number<number>().positive('Debe ser un valor positivo'),
     currentSavings: z.coerce.number<number>().min(0, 'Debe ser 0 o mayor'),
-    expectedReturn: z.coerce.number<number>().min(0.1, 'Min 0.1%').max(20, 'Max 20%'),
+    expectedReturn: z.coerce.number<number>().min(0.1, 'Mínimo 0,1 %').max(20, 'Máximo 20 %'),
     inflationRate: z.coerce.number<number>().min(0).max(20),
-    lifeExpectancy: z.coerce.number<number>().int().min(65, 'Min 65').max(110, 'Max 110'),
+    lifeExpectancy: z.coerce.number<number>().int().min(65, 'Mínimo 65').max(110, 'Máximo 110'),
   })
   .refine((d) => d.retirementAge > d.currentAge, {
     message: 'La edad de jubilación debe ser mayor que la edad actual',

@@ -33,8 +33,8 @@ import type { EarlyRepaymentResult } from '../../types/api';
 
 const schema = z.object({
   remainingPrincipal: z.coerce.number<number>().positive('Debe ser un valor positivo'),
-  currentRate: z.coerce.number<number>().min(0.1, 'Min 0.1%').max(30, 'Max 30%'),
-  remainingMonths: z.coerce.number<number>().int().min(1, 'Min 1 mes').max(480),
+  currentRate: z.coerce.number<number>().min(0.1, 'Mínimo 0,1 %').max(30, 'Máximo 30 %'),
+  remainingMonths: z.coerce.number<number>().int().min(1, 'Mínimo 1 mes').max(480),
   extraPayment: z.coerce.number<number>().positive('Debe ser un valor positivo'),
   strategy: z.enum(['reduce_quota', 'reduce_term']),
 });

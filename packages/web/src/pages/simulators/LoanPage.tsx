@@ -26,8 +26,8 @@ import type { LoanResult } from '../../types/api';
 
 const schema = z.object({
   principal: z.coerce.number<number>().positive('Debe ser un valor positivo'),
-  annualRate: z.coerce.number<number>().min(0.1, 'Min 0.1%').max(50, 'Max 50%'),
-  months: z.coerce.number<number>().int().min(6, 'Min 6 meses').max(120, 'Max 120 meses'),
+  annualRate: z.coerce.number<number>().min(0.1, 'Mínimo 0,1 %').max(50, 'Máximo 50 %'),
+  months: z.coerce.number<number>().int().min(6, 'Mínimo 6 meses').max(120, 'Máximo 120 meses'),
   includeOpeningFee: z.boolean(),
   openingFee: z.coerce.number<number>().min(0).optional(),
 });
