@@ -13,8 +13,15 @@ export async function registerCurrencyRoutes(fastify: FastifyInstance): Promise<
     { preHandler: [requireAuth] },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const query = QuerySchema.parse(request.query);
-      const rates = await getRates(query.base);
-      return reply.send({ data: { base: query.base, rates } });
+      try {
+        const rates = await getRates(query.base);
+        return reply.send({ data: { base: query.base, rates } });
+      } catch (err) {
+        request.log.warn({ err, base: query.base }, 'Exchange rate provider unavailable');
+        return reply.status(503).send({
+          error: { code: 'RATES_UNAVAILABLE', message: 'Exchange rates are unavailable right now' },
+        });
+      }
     },
   );
 }

@@ -90,7 +90,7 @@ export function skipPreflight(request: FastifyRequest): boolean {
  * `allowList` (not `skip`) as the supported hook to bypass the limiter for a
  * given request. Returning `true` skips the budget for this request.
  */
-export function rateLimitAllowList(request: FastifyRequest, _key: string): boolean {
+export function rateLimitAllowList(request: FastifyRequest): boolean {
   // Don't charge OPTIONS preflight, health checks, or the root liveness probe.
   if (request.method === 'OPTIONS') return true;
   const queryIndex = request.url.indexOf('?');

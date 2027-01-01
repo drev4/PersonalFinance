@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import mongoose from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 // ---- Mock Redis (not used by account service, but auth.service imports it) ---
 vi.mock('../../../config/redis.js', async () => {
@@ -14,8 +14,8 @@ vi.mock('../../../config/redis.js', async () => {
 });
 
 // ---- Imports after mocks -----------------------------------------------------
-import { AccountModel } from '../account.model.js';
 import { TransactionModel } from '../../transactions/transaction.model.js';
+import { AccountModel } from '../account.model.js';
 import {
   createAccount,
   getUserAccounts,

@@ -1,7 +1,17 @@
+import bcrypt from 'bcryptjs';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import bcrypt from 'bcryptjs';
 import { requireAuth } from '../../middlewares/authenticate.js';
+import { AuditLogModel } from '../audit/auditLog.model.js';
+import {
+  setup2FA,
+  verify2FA,
+  disable2FA,
+  revokeAllSessions,
+  toSafeUser,
+  AuthError,
+} from '../auth/auth.service.js';
+import { invalidateNetWorthCache } from '../dashboard/dashboard.service.js';
 import {
   findById,
   updateUser,
@@ -9,10 +19,6 @@ import {
   addPushToken,
   removePushToken,
 } from './user.repository.js';
-import { setup2FA, verify2FA, disable2FA, AuthError } from '../auth/auth.service.js';
-import { AuditLogModel } from '../audit/auditLog.model.js';
-import type { SafeUser } from '../auth/auth.service.js';
-import type { IUser } from './user.model.js';
 
 const BCRYPT_COST = 12;
 
@@ -58,28 +64,6 @@ const Disable2FABodySchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
-// ---- Helpers ---------------------------------------------------------------
-
-function toSafeUser(user: IUser): SafeUser {
-  return {
-    id: user._id.toHexString(),
-    email: user.email,
-    name: user.name,
-    baseCurrency: user.baseCurrency,
-    role: user.role,
-    emailVerified: user.emailVerified,
-    twoFactorEnabled: user.twoFactorEnabled,
-    preferences: {
-      locale: user.preferences?.locale ?? undefined,
-      theme: user.preferences?.theme ?? undefined,
-      dashboardWidgets: user.preferences?.dashboardWidgets ?? undefined,
-    } as any,
-    createdAt: user.createdAt,
-    updatedAt: user.updatedAt,
-    lastLoginAt: user.lastLoginAt ?? undefined,
-  } as any;
-}
-
 // ---- Handlers --------------------------------------------------------------
 
 async function getMeHandler(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
@@ -115,27 +99,29 @@ async function updateMeHandler(
     });
   }
 
-  const updateData = { ...parsed.data };
-  if (parsed.data.firstName !== undefined || parsed.data.lastName !== undefined) {
+  const { firstName: newFirstName, lastName: newLastName, ...updateData } = parsed.data;
+  if (newFirstName !== undefined || newLastName !== undefined) {
     const user = await findById(request.user.userId);
     const existingName = user?.name ?? '';
     const [first, ...rest] = existingName.split(' ');
     const last = rest.join(' ');
 
-    const firstName = parsed.data.firstName ?? first ?? '';
-    const lastName = parsed.data.lastName ?? last ?? '';
+    const firstName = newFirstName ?? first ?? '';
+    const lastName = newLastName ?? last ?? '';
     updateData.name = `${firstName} ${lastName}`.trim();
-
-    delete (updateData as any).firstName;
-    delete (updateData as any).lastName;
   }
 
-  const updatedUser = await updateUser(request.user.userId, updateData as any);
+  const updatedUser = await updateUser(request.user.userId, updateData);
 
   if (updatedUser === null) {
     return reply.status(404).send({
       error: { code: 'USER_NOT_FOUND', message: 'User not found' },
     });
+  }
+
+  // The cached net worth is expressed in the base currency
+  if (updateData.baseCurrency !== undefined) {
+    void invalidateNetWorthCache(request.user.userId);
   }
 
   return reply.status(200).send({ data: { user: toSafeUser(updatedUser) } });
@@ -172,6 +158,7 @@ async function changePasswordHandler(
 
   const newPasswordHash = await bcrypt.hash(parsed.data.newPassword, BCRYPT_COST);
   await updatePasswordHash(request.user.userId, newPasswordHash);
+  await revokeAllSessions(request.user.userId);
 
   // Audit log entry
   await AuditLogModel.create({

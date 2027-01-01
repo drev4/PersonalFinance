@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { escapeRegex } from '../../utils/sanitize.js';
 import {
   TransactionModel,
   type ITransaction,
@@ -6,10 +7,21 @@ import {
   type TransactionSource,
   type RecurringFrequency,
 } from './transaction.model.js';
-import { escapeRegex } from '../../utils/sanitize.js';
+
+/**
+ * Matches actual movements only. Recurring templates live in the same collection
+ * but never touched a balance: each occurrence is generated as its own document.
+ */
+export const NOT_A_TEMPLATE = { recurring: null } as const;
+
+/**
+ * Matches real income/expenses. The receiving leg of a transfer is stored as
+ * `income`, but moving money between own accounts is not earning it.
+ */
+export const REAL_CASHFLOW = { ...NOT_A_TEMPLATE, transferToAccountId: null } as const;
 
 /** Upper bound on `limit` to protect against abusive list requests. */
-const MAX_PAGE_SIZE = 100;
+export const MAX_PAGE_SIZE = 200;
 
 export interface TransactionFilters {
   from?: Date;
@@ -35,6 +47,7 @@ export interface CreateTransactionDTO {
   tags?: string[];
   transferToAccountId?: string;
   exchangeRate?: number;
+  transferGroupId?: mongoose.Types.ObjectId;
   attachments?: string[];
   source?: TransactionSource;
   externalId?: string;
@@ -67,6 +80,7 @@ export async function findMany(
 ): Promise<{ data: ITransaction[]; total: number }> {
   const query: mongoose.FilterQuery<ITransaction> = {
     userId: new mongoose.Types.ObjectId(userId),
+    ...NOT_A_TEMPLATE,
   };
 
   if (filters.from !== undefined || filters.to !== undefined) {
@@ -126,11 +140,11 @@ export async function findById(id: string, userId: string): Promise<ITransaction
     .exec();
 }
 
-export async function create(
-  data: CreateTransactionDTO,
-  session?: mongoose.ClientSession,
-): Promise<ITransaction> {
-  const tx = new TransactionModel({
+function toDocument(data: CreateTransactionDTO): Record<string, unknown> {
+  const optionalId = (id?: string): mongoose.Types.ObjectId | undefined =>
+    id !== undefined ? new mongoose.Types.ObjectId(id) : undefined;
+
+  return {
     userId: new mongoose.Types.ObjectId(data.userId),
     accountId: new mongoose.Types.ObjectId(data.accountId),
     type: data.type,
@@ -138,46 +152,36 @@ export async function create(
     currency: data.currency,
     date: data.date,
     description: data.description,
-    categoryId:
-      data.categoryId !== undefined ? new mongoose.Types.ObjectId(data.categoryId) : undefined,
+    categoryId: optionalId(data.categoryId),
     tags: data.tags ?? [],
-    transferToAccountId:
-      data.transferToAccountId !== undefined
-        ? new mongoose.Types.ObjectId(data.transferToAccountId)
-        : undefined,
+    transferToAccountId: optionalId(data.transferToAccountId),
+    exchangeRate: data.exchangeRate,
+    transferGroupId: data.transferGroupId,
     attachments: data.attachments ?? [],
     source: data.source ?? 'manual',
     externalId: data.externalId,
-  });
-  return tx.save({ session: session ?? undefined } as any);
+  };
 }
 
-export async function createMany(data: CreateTransactionDTO[]): Promise<ITransaction[]> {
-  const docs = data.map((d) => ({
-    userId: new mongoose.Types.ObjectId(d.userId),
-    accountId: new mongoose.Types.ObjectId(d.accountId),
-    type: d.type,
-    amount: d.amount,
-    currency: d.currency,
-    date: d.date,
-    description: d.description,
-    categoryId: d.categoryId !== undefined ? new mongoose.Types.ObjectId(d.categoryId) : undefined,
-    tags: d.tags ?? [],
-    transferToAccountId:
-      d.transferToAccountId !== undefined
-        ? new mongoose.Types.ObjectId(d.transferToAccountId)
-        : undefined,
-    attachments: d.attachments ?? [],
-    source: d.source ?? 'manual',
-    externalId: d.externalId,
-  }));
-  return TransactionModel.insertMany(docs) as unknown as ITransaction[];
+export async function create(
+  data: CreateTransactionDTO,
+  session?: mongoose.ClientSession,
+): Promise<ITransaction> {
+  return new TransactionModel(toDocument(data)).save(session !== undefined ? { session } : {});
+}
+
+export async function createMany(
+  data: CreateTransactionDTO[],
+  session?: mongoose.ClientSession,
+): Promise<void> {
+  await TransactionModel.insertMany(data.map(toDocument), session !== undefined ? { session } : {});
 }
 
 export async function update(
   id: string,
   userId: string,
   data: Partial<UpdateTransactionDTO>,
+  session?: mongoose.ClientSession,
 ): Promise<ITransaction | null> {
   const updatePayload: Record<string, unknown> = {};
 
@@ -197,15 +201,34 @@ export async function update(
       userId: new mongoose.Types.ObjectId(userId),
     },
     { $set: updatePayload },
-    { new: true, runValidators: true },
+    { new: true, runValidators: true, ...(session !== undefined ? { session } : {}) },
   ).exec();
 }
 
-export async function hardDelete(id: string, userId: string): Promise<boolean> {
-  const result = await TransactionModel.findOneAndDelete({
-    _id: new mongoose.Types.ObjectId(id),
-    userId: new mongoose.Types.ObjectId(userId),
-  }).exec();
+/** The other half of a transfer, or null for anything that is not a paired transfer. */
+export async function findTransferCounterpart(tx: ITransaction): Promise<ITransaction | null> {
+  if (tx.transferGroupId === undefined) return null;
+  return TransactionModel.findOne({
+    userId: tx.userId,
+    transferGroupId: tx.transferGroupId,
+    _id: { $ne: tx._id },
+  })
+    .lean<ITransaction>()
+    .exec();
+}
+
+export async function hardDelete(
+  id: string,
+  userId: string,
+  session?: mongoose.ClientSession,
+): Promise<boolean> {
+  const result = await TransactionModel.findOneAndDelete(
+    {
+      _id: new mongoose.Types.ObjectId(id),
+      userId: new mongoose.Types.ObjectId(userId),
+    },
+    session !== undefined ? { session } : {},
+  ).exec();
   return result !== null;
 }
 
@@ -221,6 +244,7 @@ export async function getSpendingByCategory(
         type: 'expense',
         date: { $gte: from, $lte: to },
         categoryId: { $exists: true, $ne: null },
+        ...NOT_A_TEMPLATE,
       },
     },
     {
@@ -301,15 +325,13 @@ export async function findRecurring(userId: string): Promise<ITransaction[]> {
     .exec();
 }
 
+/** Deletes the template. Movements it already generated are kept. */
 export async function removeRecurring(id: string, userId: string): Promise<boolean> {
-  const result = await TransactionModel.findOneAndUpdate(
-    {
-      _id: new mongoose.Types.ObjectId(id),
-      userId: new mongoose.Types.ObjectId(userId),
-      recurring: { $exists: true },
-    },
-    { $unset: { recurring: 1 } },
-  ).exec();
+  const result = await TransactionModel.findOneAndDelete({
+    _id: new mongoose.Types.ObjectId(id),
+    userId: new mongoose.Types.ObjectId(userId),
+    recurring: { $exists: true },
+  }).exec();
   return result !== null;
 }
 
@@ -327,7 +349,11 @@ export async function updateRecurring(
 
   if (data.frequency !== undefined) updatePayload['recurring.frequency'] = data.frequency;
   if (data.interval !== undefined) updatePayload['recurring.interval'] = data.interval;
-  if (data.nextDate !== undefined) updatePayload['recurring.nextDate'] = data.nextDate;
+  if (data.nextDate !== undefined) {
+    updatePayload['recurring.nextDate'] = data.nextDate;
+    // `date` keeps the day of month the schedule is anchored to
+    updatePayload['date'] = data.nextDate;
+  }
   if (data.endDate !== undefined) updatePayload['recurring.endDate'] = data.endDate;
 
   return TransactionModel.findOneAndUpdate(
@@ -353,6 +379,7 @@ export async function getCashflow(userId: string, months: number): Promise<Cashf
         userId: new mongoose.Types.ObjectId(userId),
         type: { $in: ['income', 'expense'] },
         date: { $gte: from },
+        ...REAL_CASHFLOW,
       },
     },
     {

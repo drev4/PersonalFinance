@@ -1,15 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../middlewares/authenticate.js';
+import { findById as findHolding } from './holding.repository.js';
 import {
   createAlert,
   findByUser,
   findByHolding,
-  findById,
   deleteAlert,
   toggleAlert,
 } from './priceAlert.repository.js';
-import { findById as findHolding } from './holding.repository.js';
 
 const CreateAlertSchema = z.object({
   holdingId: z.string().min(1),

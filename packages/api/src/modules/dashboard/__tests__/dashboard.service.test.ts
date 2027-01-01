@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 // ---- Mock Redis (net-worth caching lives behind this) -----------------------
 // A single shared ioredis-mock instance keeps cache semantics consistent with
@@ -17,10 +17,10 @@ vi.mock('../../../config/redis.js', async () => {
 });
 
 // ---- Imports after mocks -----------------------------------------------------
+import { getRedisClient } from '../../../config/redis.js';
 import { AccountModel } from '../../accounts/account.model.js';
 import { CategoryModel } from '../../categories/category.model.js';
 import { TransactionModel } from '../../transactions/transaction.model.js';
-import { NetWorthSnapshotModel } from '../netWorthSnapshot.model.js';
 import {
   getNetWorth,
   getNetWorthHistory,
@@ -30,7 +30,7 @@ import {
   invalidateNetWorthCache,
   type NetWorthPeriod,
 } from '../dashboard.service.js';
-import { getRedisClient } from '../../../config/redis.js';
+import { NetWorthSnapshotModel } from '../netWorthSnapshot.model.js';
 
 // ---- Test setup --------------------------------------------------------------
 

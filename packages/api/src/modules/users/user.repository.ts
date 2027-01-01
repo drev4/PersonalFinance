@@ -1,3 +1,4 @@
+import { decrypt, encrypt } from '../../utils/crypto.js';
 import type { IUser, IUserPreferences } from './user.model.js';
 import { UserModel } from './user.model.js';
 
@@ -12,7 +13,7 @@ export interface CreateUserDTO {
 export interface UpdateUserDTO {
   name: string;
   baseCurrency: string;
-  preferences: Partial<IUserPreferences>;
+  preferences: { [K in keyof IUserPreferences]?: IUserPreferences[K] | undefined };
 }
 
 export async function findByEmail(email: string): Promise<IUser | null> {
@@ -82,13 +83,30 @@ export async function getUserPushTokens(id: string): Promise<string[]> {
   return (user as { pushTokens?: string[] } | null)?.pushTokens ?? [];
 }
 
+// TOTP secrets are stored encrypted as `enc:<iv>:<data>`. Values without the
+// prefix were written before encryption existed and are read as plain text.
+const ENCRYPTED_PREFIX = 'enc';
+
+function encodeSecret(secret: string): string {
+  const { encryptedData, iv } = encrypt(secret);
+  return [ENCRYPTED_PREFIX, iv, encryptedData].join(':');
+}
+
+function decodeSecret(stored: string): string {
+  const [prefix, iv, data] = stored.split(':');
+  if (prefix !== ENCRYPTED_PREFIX || iv === undefined || data === undefined) return stored;
+  return decrypt(data, iv);
+}
+
 export async function getTwoFactorSecret(id: string): Promise<string | null> {
   const user = await UserModel.findById(id).select('+twoFactorSecret').exec();
-  return user?.twoFactorSecret ?? null;
+  return user?.twoFactorSecret ? decodeSecret(user.twoFactorSecret) : null;
 }
 
 export async function setTwoFactorSecret(id: string, secret: string): Promise<void> {
-  await UserModel.findByIdAndUpdate(id, { $set: { twoFactorSecret: secret } }).exec();
+  await UserModel.findByIdAndUpdate(id, {
+    $set: { twoFactorSecret: encodeSecret(secret) },
+  }).exec();
 }
 
 export async function enableTwoFactor(id: string): Promise<void> {

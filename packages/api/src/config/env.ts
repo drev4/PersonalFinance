@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import dotenv from 'dotenv';
+import { z } from 'zod';
 
 dotenv.config();
 
@@ -10,7 +10,10 @@ const EnvSchema = z.object({
   REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
   JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
   JWT_REFRESH_SECRET: z.string().min(1, 'JWT_REFRESH_SECRET is required'),
-  ENCRYPTION_KEY: z.string().min(1, 'ENCRYPTION_KEY is required'),
+  // AES-256-GCM needs exactly 32 bytes; a malformed key would otherwise only fail on first use.
+  ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'ENCRYPTION_KEY must be 64 hex characters (openssl rand -hex 32)'),
   // Optional in development (CORS whitelist falls back to localhost dev servers).
   // Required in production — enforced in the post-parse guard below.
   FRONTEND_URL: z.string().url('FRONTEND_URL must be a valid URL').optional(),
@@ -21,76 +24,82 @@ const EnvSchema = z.object({
   PLAID_CLIENT_ID: z.string().optional(),
   PLAID_SECRET: z.string().optional(),
   PLAID_ENVIRONMENT: z.enum(['sandbox', 'development', 'production']).optional(),
-  // Enable background jobs (cron tasks and BullMQ workers). Default true in production.
-  ENABLE_JOBS: z.coerce.boolean().default(true),
+  // Base URL for links in emails; falls back to FRONTEND_URL, then the Vite dev server.
+  APP_BASE_URL: z.string().url('APP_BASE_URL must be a valid URL').optional(),
+  // Without an API key emails are not sent (they are only logged in development).
+  RESEND_API_KEY: z.string().optional(),
+  // Enable background jobs (cron tasks and BullMQ workers).
+  // Not z.coerce.boolean(): that turns the string "false" into true.
+  ENABLE_JOBS: z
+    .enum(['true', 'false', '1', '0'])
+    .default('true')
+    .transform((v) => v === 'true' || v === '1'),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
 
-// Lazy load and validate env on first access
+/** `KEY=` lines in a .env file arrive as empty strings; treat them as unset. */
+function withoutEmptyValues(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));
+}
+
+// Using console below is acceptable — the logger depends on a valid env and we
+// are exiting immediately afterwards.
+function exitWithErrors(title: string, errors: string[]): never {
+  console.error(title);
+  for (const msg of errors) console.error(`  - ${msg}`);
+  process.exit(1);
+}
+
+/** Production boots MUST ship with long, high-entropy secrets; dev and CI may not. */
+function productionErrors(parsedEnv: Env): string[] {
+  if (parsedEnv.NODE_ENV !== 'production') return [];
+
+  const errors: string[] = [];
+  if (parsedEnv.JWT_SECRET.length < 64) {
+    errors.push('JWT_SECRET must be at least 64 chars in production');
+  }
+  if (parsedEnv.JWT_REFRESH_SECRET.length < 64) {
+    errors.push('JWT_REFRESH_SECRET must be at least 64 chars in production');
+  }
+  if (parsedEnv.JWT_SECRET === parsedEnv.JWT_REFRESH_SECRET) {
+    errors.push('JWT_SECRET and JWT_REFRESH_SECRET must be different in production');
+  }
+  if (parsedEnv.FRONTEND_URL === undefined) {
+    errors.push('FRONTEND_URL must be set in production (used for CORS whitelist)');
+  }
+  return errors;
+}
+
+export function parseEnv(source: NodeJS.ProcessEnv): z.ZodSafeParseResult<Env> {
+  return EnvSchema.safeParse(withoutEmptyValues(source));
+}
+
 let env: Env | null = null;
 
 function loadEnv(): Env {
-  if (env) return env;
+  if (env !== null) return env;
 
-  try {
-    env = EnvSchema.parse(process.env);
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      // Using console here is acceptable — the logger depends on a valid env
-      // and we are exiting immediately afterwards.
-      console.error('Invalid environment variables:');
-      error.issues.forEach((err) => {
-        console.error(`  ${err.path.join('.')}: ${err.message}`);
-      });
-      process.exit(1);
-    }
-    throw error;
+  const parsed = parseEnv(process.env);
+  if (!parsed.success) {
+    exitWithErrors(
+      'Invalid environment variables (see packages/api/.env.example):',
+      parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
+    );
   }
 
+  const errors = productionErrors(parsed.data);
+  if (errors.length > 0) {
+    exitWithErrors('Production environment validation failed:', errors);
+  }
+
+  env = parsed.data;
   return env;
 }
 
-// ---------------------------------------------------------------------------
-// Production hardening: enforce stronger secret lengths than dev/test.
-// We parse with the base schema (32/64 chars minimum) so local and CI builds
-// still work, but production boots MUST ship with long, high-entropy secrets.
-// ---------------------------------------------------------------------------
-
-function validateProduction(parsedEnv: Env): void {
-  if (parsedEnv.NODE_ENV === 'production') {
-    const errors: string[] = [];
-
-    if (parsedEnv.JWT_SECRET.length < 64) {
-      errors.push('JWT_SECRET must be at least 64 chars in production');
-    }
-    if (parsedEnv.JWT_REFRESH_SECRET.length < 64) {
-      errors.push('JWT_REFRESH_SECRET must be at least 64 chars in production');
-    }
-    // ENCRYPTION_KEY is a hex-encoded 32-byte key — 64 hex chars is the minimum.
-    if (parsedEnv.ENCRYPTION_KEY.length < 64) {
-      errors.push('ENCRYPTION_KEY must be at least 64 chars (32 bytes hex) in production');
-    }
-    if (parsedEnv.JWT_SECRET === parsedEnv.JWT_REFRESH_SECRET) {
-      errors.push('JWT_SECRET and JWT_REFRESH_SECRET must be different in production');
-    }
-    if (parsedEnv.FRONTEND_URL === undefined || parsedEnv.FRONTEND_URL === '') {
-      errors.push('FRONTEND_URL must be set in production (used for CORS whitelist)');
-    }
-
-    if (errors.length > 0) {
-      console.error('Production environment validation failed:');
-      for (const msg of errors) console.error(`  - ${msg}`);
-      process.exit(1);
-    }
-  }
-}
-
-// Export a proxy that lazy-loads and validates env on first access
+// Proxy so the env is loaded and validated on first access, not on import.
 export default new Proxy({} as Env, {
-  get(target, prop) {
-    const loaded = loadEnv();
-    validateProduction(loaded);
-    return (loaded as any)[prop];
+  get(_target, prop) {
+    return loadEnv()[prop as keyof Env];
   },
 });

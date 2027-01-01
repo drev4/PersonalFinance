@@ -1,13 +1,17 @@
-import PDFDocument from 'pdfkit';
 import mongoose from 'mongoose';
-import { TransactionModel } from '../transactions/transaction.model.js';
+import PDFDocument from 'pdfkit';
+import { findByUser as findBudgetsByUser } from '../budgets/budget.repository.js';
+import { getBudgetProgress } from '../budgets/budget.service.js';
 import { CategoryModel } from '../categories/category.model.js';
-import { UserModel } from '../users/user.model.js';
-import type { TransactionFilters } from '../transactions/transaction.repository.js';
 import { getNetWorth } from '../dashboard/dashboard.service.js';
 import { getPortfolioSummary } from '../holdings/holding.service.js';
-import { getBudgetProgress } from '../budgets/budget.service.js';
-import { findByUser as findBudgetsByUser } from '../budgets/budget.repository.js';
+import { TransactionModel } from '../transactions/transaction.model.js';
+import {
+  NOT_A_TEMPLATE,
+  REAL_CASHFLOW,
+  type TransactionFilters,
+} from '../transactions/transaction.repository.js';
+import { UserModel } from '../users/user.model.js';
 
 // ---- Layout constants -------------------------------------------------------
 
@@ -215,10 +219,7 @@ interface WeekBucket {
 
 function buildWeekBuckets(
   transactions: Array<{ date: Date; type: string; amount: number }>,
-  year: number,
-  month: number,
 ): WeekBucket[] {
-  const { start } = monthRange(year, month);
   const buckets: WeekBucket[] = [
     { label: 'Semana 1', income: 0, expenses: 0 },
     { label: 'Semana 2', income: 0, expenses: 0 },
@@ -292,6 +293,7 @@ export async function generateMonthlyReport(
       userId: new mongoose.Types.ObjectId(userId),
       date: { $gte: start, $lte: end },
       type: { $in: ['income', 'expense'] },
+      ...REAL_CASHFLOW,
     })
       .sort({ amount: -1 })
       .lean()
@@ -306,6 +308,7 @@ export async function generateMonthlyReport(
     userId: new mongoose.Types.ObjectId(userId),
     date: { $gte: prevStart, $lte: prevEnd },
     type: { $in: ['income', 'expense'] },
+    ...REAL_CASHFLOW,
   })
     .lean()
     .exec();
@@ -368,7 +371,7 @@ export async function generateMonthlyReport(
   const top10 = [...transactions].sort((a, b) => b.amount - a.amount).slice(0, 10);
 
   // Weekly cashflow buckets
-  const weekBuckets = buildWeekBuckets(transactions, year, month);
+  const weekBuckets = buildWeekBuckets(transactions);
 
   const userName = (user?.name as string | undefined) ?? 'Usuario';
   const reportTitle = `Informe mensual — ${monthLabel(year, month)}`;
@@ -586,6 +589,7 @@ export async function generateYearlyReport(userId: string, year: number): Promis
       userId: new mongoose.Types.ObjectId(userId),
       date: { $gte: yearStart, $lte: yearEnd },
       type: { $in: ['income', 'expense'] },
+      ...REAL_CASHFLOW,
     })
       .lean()
       .exec(),
@@ -748,6 +752,7 @@ export async function exportTransactionsCsv(
     type?: unknown;
   }> = {
     userId: new mongoose.Types.ObjectId(userId),
+    ...NOT_A_TEMPLATE,
   };
 
   if (filters.from !== undefined || filters.to !== undefined) {
@@ -811,7 +816,7 @@ export async function exportTransactionsCsv(
     return [date, description, category, account, typeLabel, amount, currency, tags].join(',');
   });
 
-  // UTF-8 BOM (﻿) for Excel compatibility on Windows
-  const bom = '﻿';
+  // UTF-8 BOM (U+FEFF) for Excel compatibility on Windows
+  const bom = '\uFEFF';
   return bom + [header, ...rows].join('\r\n');
 }

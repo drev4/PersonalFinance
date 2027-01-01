@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../middlewares/authenticate.js';
+import type { SimulationType } from './simulation.model.js';
 import {
   calculate,
   saveSimulation,
@@ -10,7 +11,6 @@ import {
   generatePdf,
   SimulatorError,
 } from './simulator.service.js';
-import type { SimulationType } from './simulation.model.js';
 
 // ---- Error handler ----------------------------------------------------------
 
@@ -107,7 +107,10 @@ export async function registerSimulatorRoutes(fastify: FastifyInstance): Promise
 
   // GET /simulations?type=mortgage
   // Alias for /simulators/saved used by frontend
-  const listHandler = async (request: any, reply: any) => {
+  const listHandler = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<FastifyReply> => {
     const { userId } = request.user!;
     const { type } = SimulationTypeQuerySchema.parse(request.query);
     const simulations = await getUserSimulations(userId, type as SimulationType | undefined);

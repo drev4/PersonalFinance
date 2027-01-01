@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // Mock Redis before any module that imports it
@@ -53,6 +53,13 @@ vi.mock('../binance/binance.client.js', async (importOriginal) => {
 // ---------------------------------------------------------------------------
 // Imports after mocks
 // ---------------------------------------------------------------------------
+import { syncQueue } from '../../../jobs/syncQueue.js';
+import * as cryptoUtils from '../../../utils/crypto.js';
+import { AccountModel } from '../../accounts/account.model.js';
+import { AuditLogModel } from '../../audit/auditLog.model.js';
+import { HoldingModel } from '../../holdings/holding.model.js';
+import { TransactionModel } from '../../transactions/transaction.model.js';
+import * as binanceClientModule from '../binance/binance.client.js';
 import {
   connectBinance,
   getIntegrations,
@@ -62,13 +69,6 @@ import {
   IntegrationError,
 } from '../integration.service.js';
 import { IntegrationCredentialsModel } from '../integrationCredentials.model.js';
-import { AccountModel } from '../../accounts/account.model.js';
-import { HoldingModel } from '../../holdings/holding.model.js';
-import { TransactionModel } from '../../transactions/transaction.model.js';
-import { AuditLogModel } from '../../audit/auditLog.model.js';
-import * as binanceClientModule from '../binance/binance.client.js';
-import { syncQueue } from '../../../jobs/syncQueue.js';
-import * as cryptoUtils from '../../../utils/crypto.js';
 
 // ---------------------------------------------------------------------------
 // Helpers to access mocked BinanceClient methods

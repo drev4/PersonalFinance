@@ -1,6 +1,7 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../middlewares/authenticate.js';
+import { findById } from './holding.repository.js';
 import {
   getUserHoldings,
   createHolding,
@@ -13,7 +14,6 @@ import {
   getHoldingIncomeHistory,
   HoldingError,
 } from './holding.service.js';
-import { findById } from './holding.repository.js';
 
 // ---------------------------------------------------------------------------
 // Validation schemas
@@ -50,6 +50,9 @@ const UpdateHoldingSchema = z.object({
   source: HoldingSourceEnum.optional(),
   externalId: z.string().optional(),
 });
+
+/** Fits within Fastify's default 1 MiB body limit. */
+const MAX_CSV_LENGTH = 1024 * 1024;
 
 const ImportCsvSchema = z.object({
   accountId: z.string().min(1, 'accountId is required'),
@@ -124,17 +127,25 @@ export async function registerHoldingsRoutes(fastify: FastifyInstance): Promise<
   );
 
   // POST /holdings/import-csv  — must be before /:id
-  fastify.post('/holdings/import-csv', { preHandler: requireAuth }, async (request, reply) => {
-    const { userId } = request.user;
-    const body = ImportCsvSchema.parse(request.body);
+  fastify.post(
+    '/holdings/import-csv',
+    {
+      preHandler: requireAuth,
+      // Without this the sanitizer would silently cut the file at 10,000 characters
+      config: { maxStringLength: MAX_CSV_LENGTH },
+    },
+    async (request, reply) => {
+      const { userId } = request.user;
+      const body = ImportCsvSchema.parse(request.body);
 
-    try {
-      const result = await importFromCsv(userId, body.accountId, body.csvContent);
-      return reply.status(201).send({ data: result });
-    } catch (err) {
-      return handleHoldingError(err, reply);
-    }
-  });
+      try {
+        const result = await importFromCsv(userId, body.accountId, body.csvContent);
+        return reply.status(201).send({ data: result });
+      } catch (err) {
+        return handleHoldingError(err, reply);
+      }
+    },
+  );
 
   // GET /holdings
   fastify.get('/holdings', { preHandler: requireAuth }, async (request, reply) => {
@@ -196,10 +207,7 @@ export async function registerHoldingsRoutes(fastify: FastifyInstance): Promise<
       const body = UpdateHoldingSchema.parse(request.body);
 
       try {
-        const updateData = { ...body };
-        // Remove undefined fields to satisfy exactOptionalPropertyTypes if needed,
-        // though Zod .parse() usually handles this if configured.
-        const holding = await updateHolding(userId, id, updateData as any);
+        const holding = await updateHolding(userId, id, body);
         return reply.send({ data: holding });
       } catch (err) {
         return handleHoldingError(err, reply);

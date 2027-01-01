@@ -1,108 +1,134 @@
+import mongoose from 'mongoose';
 import cron from 'node-cron';
 import { pino } from 'pino';
+import { invalidateNetWorthCache } from '../modules/dashboard/dashboard.service.js';
 import {
   TransactionModel,
+  type ITransaction,
   type RecurringFrequency,
 } from '../modules/transactions/transaction.model.js';
+import { recordTransaction } from '../modules/transactions/transaction.service.js';
 
 const logger = pino({ name: 'job.recurringTransactions' });
 
-// ---------------------------------------------------------------------------
-// Helper — advance a date by the given frequency + interval
-// ---------------------------------------------------------------------------
+/** Safety net against runaway catch-up (e.g. a daily template left years behind). */
+const MAX_OCCURRENCES_PER_RUN = 400;
 
-function advanceDate(base: Date, frequency: RecurringFrequency, interval: number): Date {
+function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+}
+
+/**
+ * Returns the occurrence after `base`. Months without the anchor day use their
+ * last one: a template anchored to the 31st goes Jan 31 → Feb 28 → Mar 31.
+ */
+export function advanceDate(
+  base: Date,
+  frequency: RecurringFrequency,
+  interval: number,
+  anchorDay: number = base.getUTCDate(),
+): Date {
   const next = new Date(base);
-  switch (frequency) {
-    case 'daily':
-      next.setUTCDate(next.getUTCDate() + interval);
-      break;
-    case 'weekly':
-      next.setUTCDate(next.getUTCDate() + interval * 7);
-      break;
-    case 'monthly':
-      next.setUTCMonth(next.getUTCMonth() + interval);
-      break;
-    case 'yearly':
-      next.setUTCFullYear(next.getUTCFullYear() + interval);
-      break;
+
+  if (frequency === 'daily' || frequency === 'weekly') {
+    next.setUTCDate(next.getUTCDate() + interval * (frequency === 'weekly' ? 7 : 1));
+    return next;
   }
+
+  const months = frequency === 'yearly' ? interval * 12 : interval;
+  next.setUTCDate(1); // avoid overflowing into the following month
+  next.setUTCMonth(next.getUTCMonth() + months);
+  next.setUTCDate(Math.min(anchorDay, daysInMonth(next.getUTCFullYear(), next.getUTCMonth())));
   return next;
+}
+
+/** The template's `date` holds its first occurrence, hence the original day of month. */
+function anchorDayOf(template: ITransaction, nextDate: Date): number {
+  const day = nextDate.getUTCDate();
+  const wasClamped = day === daysInMonth(nextDate.getUTCFullYear(), nextDate.getUTCMonth());
+  return wasClamped ? Math.max(day, template.date.getUTCDate()) : day;
 }
 
 // ---------------------------------------------------------------------------
 // Core processor
 // ---------------------------------------------------------------------------
 
-async function processRecurringTransactions(): Promise<{
+/** Generates every occurrence of a template due up to `today`. Returns how many. */
+async function processTemplate(template: ITransaction, today: Date): Promise<number> {
+  if (template.recurring === undefined) return 0;
+
+  const { frequency, interval, endDate } = template.recurring;
+  const isOver = (date: Date): boolean => endDate !== undefined && date > endDate;
+  let nextDate = template.recurring.nextDate;
+  const anchorDay = anchorDayOf(template, nextDate);
+  let created = 0;
+
+  while (nextDate <= today && !isOver(nextDate) && created < MAX_OCCURRENCES_PER_RUN) {
+    const dueDate = nextDate;
+    const followingDate = advanceDate(dueDate, frequency, interval, anchorDay);
+
+    // One transaction per occurrence: the movement, the balance and the schedule
+    // advance together, so a crash can neither skip nor duplicate it.
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await recordTransaction(
+          {
+            userId: template.userId.toHexString(),
+            accountId: template.accountId.toHexString(),
+            type: template.type,
+            amount: template.amount,
+            currency: template.currency,
+            date: dueDate,
+            description: template.description,
+            categoryId: template.categoryId?.toHexString(),
+            tags: template.tags,
+            attachments: template.attachments ?? [],
+            source: template.source,
+          },
+          session,
+        );
+        await TransactionModel.updateOne(
+          { _id: template._id },
+          { $set: { 'recurring.nextDate': followingDate } },
+          { session },
+        ).exec();
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    nextDate = followingDate;
+    created++;
+  }
+
+  // The schedule has finished: the template has nothing left to generate
+  if (isOver(nextDate)) {
+    await TransactionModel.deleteOne({ _id: template._id }).exec();
+  }
+
+  return created;
+}
+
+export async function processRecurringTransactions(now: Date = new Date()): Promise<{
   created: number;
-  skipped: number;
   errors: number;
 }> {
-  const now = new Date();
   // Normalize to midnight UTC so we catch anything due today
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
-  // Find all recurring templates whose nextDate is on or before today
   const templates = await TransactionModel.find({
     'recurring.nextDate': { $lte: today },
   }).exec();
 
   let created = 0;
-  let skipped = 0;
   let errors = 0;
 
   for (const template of templates) {
     try {
-      if (template.recurring === undefined) {
-        skipped++;
-        continue;
-      }
-
-      const { frequency, interval, nextDate, endDate } = template.recurring;
-
-      // If endDate has already passed, remove recurring and skip generation
-      if (endDate !== undefined && endDate < today) {
-        await TransactionModel.findByIdAndUpdate(template._id, {
-          $unset: { recurring: '' },
-        }).exec();
-        skipped++;
-        continue;
-      }
-
-      // Create the new transaction instance (without `recurring` field)
-      await TransactionModel.create({
-        userId: template.userId,
-        accountId: template.accountId,
-        type: template.type,
-        amount: template.amount,
-        currency: template.currency,
-        date: nextDate,
-        description: template.description,
-        categoryId: template.categoryId,
-        tags: template.tags,
-        transferToAccountId: template.transferToAccountId,
-        attachments: template.attachments ?? [],
-        source: template.source,
-        // parentId links the generated instance back to the template
-        // (stored inside the recurring sub-document of the generated tx)
-        recurring: undefined,
-      });
-      created++;
-
-      // Advance the template's nextDate
-      const newNextDate = advanceDate(nextDate, frequency, interval);
-
-      // If the new next date would exceed endDate, clear recurring instead
-      if (endDate !== undefined && newNextDate > endDate) {
-        await TransactionModel.findByIdAndUpdate(template._id, {
-          $unset: { recurring: '' },
-        }).exec();
-      } else {
-        await TransactionModel.findByIdAndUpdate(template._id, {
-          $set: { 'recurring.nextDate': newNextDate },
-        }).exec();
-      }
+      const count = await processTemplate(template, today);
+      created += count;
+      if (count > 0) await invalidateNetWorthCache(template.userId.toHexString());
     } catch (err) {
       errors++;
       logger.error(
@@ -112,7 +138,7 @@ async function processRecurringTransactions(): Promise<{
     }
   }
 
-  return { created, skipped, errors };
+  return { created, errors };
 }
 
 // ---------------------------------------------------------------------------
@@ -130,10 +156,7 @@ export function scheduleRecurringTransactionsJob(): void {
       logger.info('Starting recurring transactions job');
       try {
         const result = await processRecurringTransactions();
-        logger.info(
-          { created: result.created, skipped: result.skipped, errors: result.errors },
-          'Recurring transactions job completed',
-        );
+        logger.info(result, 'Recurring transactions job completed');
       } catch (err) {
         logger.error({ err }, 'Fatal error in recurring transactions job');
       }

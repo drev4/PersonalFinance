@@ -1,5 +1,6 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import env from '../../config/env.js';
 import {
   register,
   login,
@@ -10,8 +11,8 @@ import {
   resetPassword,
   verifyEmail,
   AuthError,
+  type AuthResult,
 } from './auth.service.js';
-import env from '../../config/env.js';
 
 // ---- Validation schemas ----------------------------------------------------
 
@@ -56,21 +57,59 @@ const VerifyEmailBodySchema = z.object({
 // ---- Cookie helpers --------------------------------------------------------
 
 const COOKIE_NAME = 'refresh_token';
+// Must cover both /auth/refresh and /auth/logout, otherwise the browser never
+// sends the cookie on logout and the refresh token is not revoked.
+const COOKIE_PATH = '/auth';
+const LEGACY_COOKIE_PATH = '/auth/refresh';
 
 function setRefreshCookie(reply: FastifyReply, token: string): void {
+  // Drop cookies issued with the old path: browsers would send them first.
+  void reply.clearCookie(COOKIE_NAME, { path: LEGACY_COOKIE_PATH });
   void reply.setCookie(COOKIE_NAME, token, {
     httpOnly: true,
     secure: env.NODE_ENV === 'production',
     sameSite: 'strict',
-    path: '/auth/refresh',
+    path: COOKIE_PATH,
     maxAge: 7 * 24 * 60 * 60, // 7 days in seconds
   });
 }
 
 function clearRefreshCookie(reply: FastifyReply): void {
-  void reply.clearCookie(COOKIE_NAME, {
-    path: '/auth/refresh',
-  });
+  void reply.clearCookie(COOKIE_NAME, { path: LEGACY_COOKIE_PATH });
+  void reply.clearCookie(COOKIE_NAME, { path: COOKIE_PATH });
+}
+
+// ---- Mobile clients --------------------------------------------------------
+// Native apps have no httpOnly cookie jar: they identify themselves with the
+// `X-Client-Type: mobile` header and carry the refresh token in the body.
+
+const RefreshBodySchema = z.object({ refreshToken: z.string().min(1) });
+
+function isMobileClient(request: FastifyRequest): boolean {
+  return request.headers['x-client-type'] === 'mobile';
+}
+
+function refreshTokenFromBody(request: FastifyRequest): string | undefined {
+  const parsed = RefreshBodySchema.safeParse(request.body);
+  return parsed.success ? parsed.data.refreshToken : undefined;
+}
+
+function refreshTokenFrom(request: FastifyRequest): string | undefined {
+  return refreshTokenFromBody(request) ?? request.cookies[COOKIE_NAME];
+}
+
+function sendSession(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  statusCode: number,
+  result: AuthResult,
+): FastifyReply {
+  const { user, accessToken, refreshToken } = result;
+  if (isMobileClient(request)) {
+    return reply.status(statusCode).send({ data: { user, accessToken, refreshToken } });
+  }
+  setRefreshCookie(reply, refreshToken);
+  return reply.status(statusCode).send({ data: { user, accessToken } });
 }
 
 // ---- Error handling --------------------------------------------------------
@@ -82,9 +121,8 @@ function handleAuthError(err: unknown, reply: FastifyReply): FastifyReply {
     });
   }
 
-  return reply.status(500).send({
-    error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' },
-  });
+  // Anything else goes to the global handler, which logs it.
+  throw err;
 }
 
 // ---- Handlers --------------------------------------------------------------
@@ -106,10 +144,7 @@ export async function registerHandler(
 
   try {
     const result = await register(parsed.data);
-    setRefreshCookie(reply, result.refreshToken);
-    return reply.status(201).send({
-      data: { user: result.user, accessToken: result.accessToken },
-    });
+    return sendSession(request, reply, 201, result);
   } catch (err) {
     return handleAuthError(err, reply);
   }
@@ -137,10 +172,7 @@ export async function loginHandler(
         data: { requiresTwoFactor: true, tempToken: result.tempToken },
       });
     }
-    setRefreshCookie(reply, result.refreshToken);
-    return reply.status(200).send({
-      data: { user: result.user, accessToken: result.accessToken },
-    });
+    return sendSession(request, reply, 200, result);
   } catch (err) {
     return handleAuthError(err, reply);
   }
@@ -163,10 +195,7 @@ export async function twoFactorLoginHandler(
 
   try {
     const result = await completeTwoFactorLogin(parsed.data.tempToken, parsed.data.totpCode);
-    setRefreshCookie(reply, result.refreshToken);
-    return reply.status(200).send({
-      data: { user: result.user, accessToken: result.accessToken },
-    });
+    return sendSession(request, reply, 200, result);
   } catch (err) {
     return handleAuthError(err, reply);
   }
@@ -176,7 +205,7 @@ export async function refreshHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<FastifyReply> {
-  const token = request.cookies[COOKIE_NAME];
+  const token = refreshTokenFrom(request);
   if (token === undefined || token === '') {
     return reply.status(401).send({
       error: { code: 'MISSING_REFRESH_TOKEN', message: 'Refresh token is required' },
@@ -185,6 +214,11 @@ export async function refreshHandler(
 
   try {
     const tokens = await refreshTokens(token);
+    // The new token travels the same way the old one did. Keying this on the body
+    // (not on a header) keeps an XSS from reading a cookie-held token.
+    if (refreshTokenFromBody(request) !== undefined) {
+      return reply.status(200).send({ data: tokens });
+    }
     setRefreshCookie(reply, tokens.refreshToken);
     return reply.status(200).send({
       data: { accessToken: tokens.accessToken },
@@ -198,7 +232,7 @@ export async function logoutHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<FastifyReply> {
-  const token = request.cookies[COOKIE_NAME];
+  const token = refreshTokenFrom(request);
 
   if (token !== undefined && token !== '') {
     try {

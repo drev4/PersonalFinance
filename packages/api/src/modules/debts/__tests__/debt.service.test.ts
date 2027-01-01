@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 // ---- Mock Redis --------------------------------------------------------------
 vi.mock('../../../config/redis.js', async () => {
@@ -15,6 +15,7 @@ vi.mock('../../../config/redis.js', async () => {
 
 // ---- Imports after mocks -----------------------------------------------------
 import { DebtModel } from '../debt.model.js';
+import type { IDebt } from '../debt.model.js';
 import {
   getUserDebts,
   createDebt,
@@ -25,7 +26,6 @@ import {
   calculateDebtInfo,
   DebtError,
 } from '../debt.service.js';
-import type { IDebt } from '../debt.model.js';
 
 // ---- Test setup --------------------------------------------------------------
 

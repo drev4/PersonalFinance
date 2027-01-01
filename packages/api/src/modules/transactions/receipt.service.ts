@@ -1,4 +1,9 @@
-import { createWorker } from 'tesseract.js';
+import { tmpdir } from 'node:os';
+import { pino } from 'pino';
+import { createWorker, type Worker } from 'tesseract.js';
+import { TransactionError } from './transaction.service.js';
+
+const logger = pino({ name: 'receipt.service' });
 
 export interface ScanReceiptResponse {
   amount?: number;
@@ -252,15 +257,36 @@ export function parseReceiptText(text: string): ScanReceiptResponse {
   };
 }
 
+function isSupportedImage(buffer: Buffer): boolean {
+  const isJpeg = buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+  const isPng = buffer.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  return isJpeg || isPng;
+}
+
+/**
+ * Runs OCR on a base64 JPEG/PNG. An unreadable photo yields an empty result so
+ * the user can fill in the form by hand; a payload that is no image is an error.
+ */
 export async function scanReceipt(base64Image: string): Promise<ScanReceiptResponse> {
-  const worker = await createWorker(['eng', 'spa']);
+  const imageBuffer = Buffer.from(base64Image.replace(/^data:[^,]*,/, ''), 'base64');
+  if (!isSupportedImage(imageBuffer)) {
+    throw new TransactionError('INVALID_IMAGE', 'The file is not a valid JPEG or PNG image', 400);
+  }
+
+  let worker: Worker | undefined;
   try {
-    const imageBuffer = Buffer.from(base64Image, 'base64');
+    worker = await createWorker(['eng', 'spa'], undefined, {
+      cachePath: tmpdir(),
+      // Without a handler tesseract.js rethrows worker errors outside of any
+      // promise, which would take the whole server process down.
+      errorHandler: (err: unknown) => logger.warn({ err }, 'OCR worker error'),
+    });
     const { data } = await worker.recognize(imageBuffer);
     return parseReceiptText(data.text);
-  } catch {
+  } catch (err) {
+    logger.warn({ err }, 'Receipt could not be read');
     return {};
   } finally {
-    await worker.terminate();
+    await worker?.terminate();
   }
 }

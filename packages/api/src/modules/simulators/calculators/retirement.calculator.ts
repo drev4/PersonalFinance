@@ -4,35 +4,24 @@ import type { YearlyProjection } from './investment.calculator.js';
 
 export interface RetirementInputs {
   currentAge: number;
-  retirementAge: number;         // default 65
-  targetMonthlyIncome: number;   // céntimos/mes en jubilación
-  currentSavings: number;        // céntimos ya ahorrados
-  expectedReturn: number;        // % anual
-  inflationRate: number;         // % anual
-  lifeExpectancy: number;        // default 85
+  retirementAge: number; // default 65
+  targetMonthlyIncome: number; // céntimos/mes en jubilación
+  currentSavings: number; // céntimos ya ahorrados
+  expectedReturn: number; // % anual
+  inflationRate: number; // % anual
+  lifeExpectancy: number; // default 85
 }
 
 export interface RetirementResult {
-  requiredNestEgg: number;       // capital necesario al jubilarse, céntimos
-  monthlySavingsNeeded: number;  // aportación mensual necesaria, céntimos
+  requiredNestEgg: number; // capital necesario al jubilarse, céntimos
+  monthlySavingsNeeded: number; // aportación mensual necesaria, céntimos
   yearsToRetirement: number;
-  projectedNestEgg: number;      // proyección sin aportar más
-  shortfall: number;             // diferencia (0 si ya cubierto)
+  projectedNestEgg: number; // proyección sin aportar más
+  shortfall: number; // diferencia (0 si ya cubierto)
   annualProjection: YearlyProjection[];
 }
 
 // ---- Internal helpers -------------------------------------------------------
-
-/**
- * French-system monthly payment (PMT).
- */
-function frenchPayment(principal: number, annualRate: number, months: number): number {
-  if (principal <= 0 || months <= 0) return 0;
-  if (annualRate === 0) return Math.round(principal / months);
-  const i = annualRate / 12 / 100;
-  const factor = Math.pow(1 + i, months);
-  return Math.round(principal * (i * factor) / (factor - 1));
-}
 
 /**
  * Future value of a lump sum.
@@ -41,17 +30,6 @@ function fvLumpSum(principal: number, annualRate: number, years: number): number
   const monthlyRate = annualRate / 12 / 100;
   const months = years * 12;
   return Math.round(principal * Math.pow(1 + monthlyRate, months));
-}
-
-/**
- * Future value of a monthly annuity.
- * FV = PMT * ((1+r)^n - 1) / r
- */
-function fvAnnuity(monthlySaving: number, annualRate: number, years: number): number {
-  const r = annualRate / 12 / 100;
-  const n = years * 12;
-  if (r === 0) return monthlySaving * n;
-  return Math.round(monthlySaving * (Math.pow(1 + r, n) - 1) / r);
 }
 
 /**
@@ -66,7 +44,7 @@ function pvAnnuity(monthlyIncome: number, realAnnualReturn: number, months: numb
     // Zero or negative real return: simple multiplication
     return monthlyIncome * months;
   }
-  return Math.round(monthlyIncome * (1 - Math.pow(1 + r, -months)) / r);
+  return Math.round((monthlyIncome * (1 - Math.pow(1 + r, -months))) / r);
 }
 
 /**
@@ -116,7 +94,8 @@ export function calculateRetirement(inputs: RetirementInputs): RetirementResult 
   const monthsInRetirement = yearsInRetirement * 12;
 
   // Real return during drawdown (Fisher equation approximation)
-  const realReturnDuringDrawdown = ((1 + expectedReturn / 100) / (1 + inflationRate / 100) - 1) * 100;
+  const realReturnDuringDrawdown =
+    ((1 + expectedReturn / 100) / (1 + inflationRate / 100) - 1) * 100;
 
   // Monthly income at retirement in today's euros (inflation-adjusted target)
   const inflatedMonthlyIncome = Math.round(
@@ -124,7 +103,11 @@ export function calculateRetirement(inputs: RetirementInputs): RetirementResult 
   );
 
   // Required nest egg at retirement to fund monthly income for lifespan
-  const requiredNestEgg = pvAnnuity(inflatedMonthlyIncome, realReturnDuringDrawdown, monthsInRetirement);
+  const requiredNestEgg = pvAnnuity(
+    inflatedMonthlyIncome,
+    realReturnDuringDrawdown,
+    monthsInRetirement,
+  );
 
   // Projected nest egg if no extra contributions made from now
   const projectedNestEgg = fvLumpSum(currentSavings, expectedReturn, yearsToRetirement);
@@ -151,9 +134,7 @@ export function calculateRetirement(inputs: RetirementInputs): RetirementResult 
     if (r === 0) {
       fvContributions = monthlySavingsNeeded * months;
     } else {
-      fvContributions = Math.round(
-        monthlySavingsNeeded * (Math.pow(1 + r, months) - 1) / r,
-      );
+      fvContributions = Math.round((monthlySavingsNeeded * (Math.pow(1 + r, months) - 1)) / r);
     }
     const total = fvInitial + fvContributions;
     const contributed = currentSavings + monthlySavingsNeeded * months;

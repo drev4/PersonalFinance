@@ -1,5 +1,5 @@
-import axios, { type AxiosInstance } from 'axios';
 import { createHmac } from 'node:crypto';
+import axios, { type AxiosInstance } from 'axios';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -100,9 +100,7 @@ export class BinanceClient {
   // -------------------------------------------------------------------------
 
   private sign(queryString: string): string {
-    return createHmac('sha256', this.credentials.apiSecret)
-      .update(queryString)
-      .digest('hex');
+    return createHmac('sha256', this.credentials.apiSecret).update(queryString).digest('hex');
   }
 
   private async request<T>(
@@ -190,15 +188,9 @@ export class BinanceClient {
    * Endpoint: GET /api/v3/account
    */
   async getSpotBalances(): Promise<BinanceBalance[]> {
-    const data = await this.request<{ balances: BinanceBalance[] }>(
-      '/api/v3/account',
-      {},
-      true,
-    );
+    const data = await this.request<{ balances: BinanceBalance[] }>('/api/v3/account', {}, true);
 
-    return data.balances.filter(
-      (b) => parseFloat(b.free) + parseFloat(b.locked) > 0,
-    );
+    return data.balances.filter((b) => parseFloat(b.free) + parseFloat(b.locked) > 0);
   }
 
   /**

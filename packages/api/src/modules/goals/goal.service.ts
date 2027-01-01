@@ -1,3 +1,4 @@
+import type { IGoal } from './goal.model.js';
 import {
   findByUser,
   findById,
@@ -7,7 +8,6 @@ import {
   type CreateGoalDTO,
   type UpdateGoalDTO,
 } from './goal.repository.js';
-import type { IGoal } from './goal.model.js';
 
 // ---- Error class -------------------------------------------------------------
 
@@ -62,10 +62,7 @@ export async function getUserGoals(userId: string): Promise<IGoal[]> {
   return findByUser(userId);
 }
 
-export async function createGoal(
-  userId: string,
-  dto: CreateGoalDTO,
-): Promise<IGoal> {
+export async function createGoal(userId: string, dto: CreateGoalDTO): Promise<IGoal> {
   return create({ ...dto, userId });
 }
 
@@ -98,20 +95,14 @@ export async function updateGoal(
   return updated;
 }
 
-export async function deleteGoal(
-  userId: string,
-  goalId: string,
-): Promise<void> {
+export async function deleteGoal(userId: string, goalId: string): Promise<void> {
   const success = await deactivate(goalId, userId);
   if (!success) {
     throw new GoalError('GOAL_NOT_FOUND', 'Goal not found', 404);
   }
 }
 
-export async function getGoal(
-  userId: string,
-  goalId: string,
-): Promise<IGoal> {
+export async function getGoal(userId: string, goalId: string): Promise<IGoal> {
   const goal = await findById(goalId, userId);
   if (goal === null) {
     throw new GoalError('GOAL_NOT_FOUND', 'Goal not found', 404);
@@ -119,11 +110,7 @@ export async function getGoal(
   return goal;
 }
 
-export async function depositGoal(
-  userId: string,
-  goalId: string,
-  amount: number,
-): Promise<IGoal> {
+export async function depositGoal(userId: string, goalId: string, amount: number): Promise<IGoal> {
   const existing = await findById(goalId, userId);
   if (existing === null) {
     throw new GoalError('GOAL_NOT_FOUND', 'Goal not found', 404);

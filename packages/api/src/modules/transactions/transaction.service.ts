@@ -1,5 +1,13 @@
 import mongoose from 'mongoose';
+import {
+  countOwned,
+  findById as findAccountById,
+  incrementBalance,
+} from '../accounts/account.repository.js';
+import { invalidateNetWorthCache } from '../dashboard/dashboard.service.js';
+import { CategoryRuleModel } from './categoryRule.model.js';
 import type { ITransaction } from './transaction.model.js';
+import { TransactionModel } from './transaction.model.js';
 import {
   findMany,
   findById,
@@ -8,6 +16,8 @@ import {
   update,
   hardDelete,
   findDistinctTags,
+  findTransferCounterpart,
+  MAX_PAGE_SIZE,
   getSpendingByCategory as repoGetSpendingByCategory,
   getCashflow as repoGetCashflow,
   type TransactionFilters,
@@ -16,9 +26,6 @@ import {
   type CategorySpending,
   type CashflowData,
 } from './transaction.repository.js';
-import { findById as findAccountById, updateBalance } from '../accounts/account.repository.js';
-import { CategoryRuleModel } from './categoryRule.model.js';
-import { TransactionModel } from './transaction.model.js';
 
 export class TransactionError extends Error {
   constructor(
@@ -54,79 +61,54 @@ export interface CreateTransferDTO {
 
 // ---- Helpers -----------------------------------------------------------------
 
-/**
- * Applies the balance effect of a transaction to its account.
- * Income and transfers-in add to balance; expenses and transfers-out subtract.
- */
+/** Signed effect, in cents, that a transaction has on the balance of its account. */
+export function balanceEffect(tx: {
+  type: ITransaction['type'];
+  amount: number;
+  direction?: ITransaction['direction'];
+}): number {
+  switch (tx.type) {
+    case 'income':
+      return tx.amount;
+    case 'adjustment':
+      return tx.direction === 'out' ? -tx.amount : tx.amount;
+    case 'expense':
+    case 'transfer': // debit side; the credit side is stored as `income`
+      return -tx.amount;
+  }
+}
+
 async function applyBalanceDelta(
   accountId: string,
   userId: string,
-  type: ITransaction['type'],
-  amount: number,
-  session?: mongoose.ClientSession,
+  delta: number,
+  session: mongoose.ClientSession,
 ): Promise<void> {
-  const account = await findAccountById(accountId, userId, session);
-  if (account === null) {
+  const found = await incrementBalance(accountId, userId, delta, session);
+  if (!found) {
     throw new TransactionError('ACCOUNT_NOT_FOUND', 'Account not found', 404);
   }
-
-  let newBalance: number;
-  if (type === 'income' || type === 'adjustment') {
-    newBalance = account.currentBalance + amount;
-  } else {
-    // expense, transfer (debit side)
-    newBalance = account.currentBalance - amount;
-  }
-
-  await (session !== undefined
-    ? mongoose
-        .model('Account')
-        .findOneAndUpdate(
-          {
-            _id: new mongoose.Types.ObjectId(accountId),
-            userId: new mongoose.Types.ObjectId(userId),
-          },
-          { $set: { currentBalance: newBalance } },
-          { session },
-        )
-        .exec()
-    : updateBalance(accountId, userId, newBalance));
 }
 
-async function revertBalanceDelta(
-  accountId: string,
-  userId: string,
-  type: ITransaction['type'],
-  amount: number,
-  session?: mongoose.ClientSession,
+async function inTransaction(
+  work: (session: mongoose.ClientSession) => Promise<void>,
 ): Promise<void> {
-  const account = await findAccountById(accountId, userId, session);
-  if (account === null) {
-    throw new TransactionError('ACCOUNT_NOT_FOUND', 'Account not found', 404);
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(() => work(session));
+  } finally {
+    await session.endSession();
   }
+}
 
-  let newBalance: number;
-  if (type === 'income' || type === 'adjustment') {
-    // Revert: subtract
-    newBalance = account.currentBalance - amount;
-  } else {
-    // Revert expense/transfer: add back
-    newBalance = account.currentBalance + amount;
-  }
-
-  await (session !== undefined
-    ? mongoose
-        .model('Account')
-        .findOneAndUpdate(
-          {
-            _id: new mongoose.Types.ObjectId(accountId),
-            userId: new mongoose.Types.ObjectId(userId),
-          },
-          { $set: { currentBalance: newBalance } },
-          { session },
-        )
-        .exec()
-    : updateBalance(accountId, userId, newBalance));
+/** Inserts a transaction and moves the account balance within an open session. */
+export async function recordTransaction(
+  dto: CreateTransactionDTO,
+  session: mongoose.ClientSession,
+): Promise<ITransaction> {
+  const tx = await create(dto, session);
+  await applyBalanceDelta(dto.accountId, dto.userId, balanceEffect(dto), session);
+  return tx;
 }
 
 // ---- Service methods ---------------------------------------------------------
@@ -136,7 +118,7 @@ export async function getTransactions(
   filters: TransactionFilters,
 ): Promise<PaginatedResult<ITransaction>> {
   const page = Math.max(1, filters.page ?? 1);
-  const limit = Math.min(200, Math.max(1, filters.limit ?? 50));
+  const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, filters.limit ?? 50));
 
   const { data, total } = await findMany(userId, { ...filters, page, limit });
 
@@ -172,18 +154,12 @@ export async function createTransaction(
     }
   }
 
-  const session = await mongoose.startSession();
   let tx: ITransaction;
+  await inTransaction(async (session) => {
+    tx = await recordTransaction({ ...dto, userId, categoryId }, session);
+  });
 
-  try {
-    await session.withTransaction(async () => {
-      tx = await create({ ...dto, userId, categoryId }, session);
-      await applyBalanceDelta(dto.accountId, userId, dto.type, dto.amount, session);
-    });
-  } finally {
-    await session.endSession();
-  }
-
+  void invalidateNetWorthCache(userId);
   return tx!;
 }
 
@@ -223,56 +199,69 @@ export async function createTransfer(
 
   const toAmount = isCrossCurrency ? Math.round(dto.amount * dto.exchangeRate!) : dto.amount;
 
-  const session = await mongoose.startSession();
+  const transferGroupId = new mongoose.Types.ObjectId();
+  const shared = {
+    userId,
+    date: dto.date,
+    description: dto.description,
+    tags: dto.tags ?? [],
+    source: 'manual' as const,
+    transferGroupId,
+  };
   let fromTx: ITransaction;
   let toTx: ITransaction;
 
-  try {
-    await session.withTransaction(async () => {
-      fromTx = await create(
-        {
-          userId,
-          accountId: dto.fromAccountId,
-          type: 'transfer',
-          amount: dto.amount,
-          currency: fromCurrency,
-          date: dto.date,
-          description: dto.description,
-          transferToAccountId: dto.toAccountId,
-          exchangeRate: dto.exchangeRate,
-          tags: dto.tags ?? [],
-          source: 'manual',
-        },
-        session,
-      );
+  await inTransaction(async (session) => {
+    fromTx = await recordTransaction(
+      {
+        ...shared,
+        accountId: dto.fromAccountId,
+        type: 'transfer',
+        amount: dto.amount,
+        currency: fromCurrency,
+        transferToAccountId: dto.toAccountId,
+        exchangeRate: dto.exchangeRate,
+      },
+      session,
+    );
+    toTx = await recordTransaction(
+      {
+        ...shared,
+        accountId: dto.toAccountId,
+        type: 'income',
+        amount: toAmount,
+        currency: toCurrency,
+        transferToAccountId: dto.fromAccountId,
+        exchangeRate: dto.exchangeRate !== undefined ? 1 / dto.exchangeRate : undefined,
+      },
+      session,
+    );
+  });
 
-      toTx = await create(
-        {
-          userId,
-          accountId: dto.toAccountId,
-          type: 'income',
-          amount: toAmount,
-          currency: toCurrency,
-          date: dto.date,
-          description: dto.description,
-          transferToAccountId: dto.fromAccountId,
-          exchangeRate: dto.exchangeRate !== undefined ? 1 / dto.exchangeRate : undefined,
-          tags: dto.tags ?? [],
-          source: 'manual',
-        },
-        session,
-      );
+  void invalidateNetWorthCache(userId);
+  return { from: fromTx!, to: toTx! };
+}
 
-      // Debit from source
-      await applyBalanceDelta(dto.fromAccountId, userId, 'transfer', dto.amount, session);
-      // Credit to destination with the converted amount
-      await applyBalanceDelta(dto.toAccountId, userId, 'income', toAmount, session);
-    });
-  } finally {
-    await session.endSession();
+/** Updates one document and shifts its account balance by the change in amount. */
+async function updateWithBalance(
+  existing: ITransaction,
+  userId: string,
+  dto: UpdateTransactionDTO,
+  session: mongoose.ClientSession,
+): Promise<ITransaction> {
+  const delta =
+    dto.amount !== undefined
+      ? balanceEffect({ ...existing, amount: dto.amount }) - balanceEffect(existing)
+      : 0;
+  if (delta !== 0) {
+    await applyBalanceDelta(existing.accountId.toHexString(), userId, delta, session);
   }
 
-  return { from: fromTx!, to: toTx! };
+  const updated = await update(existing._id.toHexString(), userId, dto, session);
+  if (updated === null) {
+    throw new TransactionError('TRANSACTION_NOT_FOUND', 'Transaction not found', 404);
+  }
+  return updated;
 }
 
 export async function updateTransaction(
@@ -280,71 +269,45 @@ export async function updateTransaction(
   transactionId: string,
   dto: UpdateTransactionDTO,
 ): Promise<ITransaction> {
-  const existing = await findById(transactionId, userId);
-  if (existing === null) {
-    throw new TransactionError('TRANSACTION_NOT_FOUND', 'Transaction not found', 404);
-  }
+  const existing = await getTransaction(userId, transactionId);
+  const counterpart = await findTransferCounterpart(existing);
 
-  const amountChanged = dto.amount !== undefined && dto.amount !== existing.amount;
-
-  const session = await mongoose.startSession();
   let updated: ITransaction;
+  await inTransaction(async (session) => {
+    updated = await updateWithBalance(existing, userId, dto, session);
 
-  try {
-    await session.withTransaction(async () => {
-      if (amountChanged) {
-        // Revert old amount then apply new amount
-        await revertBalanceDelta(
-          existing.accountId.toHexString(),
-          userId,
-          existing.type,
-          existing.amount,
-          session,
-        );
-        await applyBalanceDelta(
-          existing.accountId.toHexString(),
-          userId,
-          existing.type,
-          dto.amount!,
-          session,
-        );
-      }
+    if (counterpart !== null) {
+      // Each leg stores the rate towards the other one
+      const amount =
+        dto.amount !== undefined
+          ? Math.round(dto.amount * (existing.exchangeRate ?? 1))
+          : undefined;
+      await updateWithBalance(
+        counterpart,
+        userId,
+        { amount, date: dto.date, description: dto.description, tags: dto.tags },
+        session,
+      );
+    }
+  });
 
-      const result = await update(transactionId, userId, dto);
-      if (result === null) {
-        throw new TransactionError('TRANSACTION_NOT_FOUND', 'Transaction not found', 404);
-      }
-      updated = result;
-    });
-  } finally {
-    await session.endSession();
-  }
-
+  void invalidateNetWorthCache(userId);
   return updated!;
 }
 
+/** Deletes a transaction (both legs if it is a transfer) and reverts its balance effect. */
 export async function deleteTransaction(userId: string, transactionId: string): Promise<void> {
-  const existing = await findById(transactionId, userId);
-  if (existing === null) {
-    throw new TransactionError('TRANSACTION_NOT_FOUND', 'Transaction not found', 404);
-  }
+  const existing = await getTransaction(userId, transactionId);
+  const counterpart = await findTransferCounterpart(existing);
 
-  const session = await mongoose.startSession();
+  await inTransaction(async (session) => {
+    for (const tx of counterpart !== null ? [existing, counterpart] : [existing]) {
+      await applyBalanceDelta(tx.accountId.toHexString(), userId, -balanceEffect(tx), session);
+      await hardDelete(tx._id.toHexString(), userId, session);
+    }
+  });
 
-  try {
-    await session.withTransaction(async () => {
-      await revertBalanceDelta(
-        existing.accountId.toHexString(),
-        userId,
-        existing.type,
-        existing.amount,
-        session,
-      );
-      await hardDelete(transactionId, userId);
-    });
-  } finally {
-    await session.endSession();
-  }
+  void invalidateNetWorthCache(userId);
 }
 
 export async function bulkCreate(
@@ -353,6 +316,11 @@ export async function bulkCreate(
 ): Promise<{ created: number; duplicates: number }> {
   if (transactions.length === 0) {
     return { created: 0, duplicates: 0 };
+  }
+
+  const accountIds = [...new Set(transactions.map((t) => t.accountId))];
+  if ((await countOwned(accountIds, userId)) !== accountIds.length) {
+    throw new TransactionError('ACCOUNT_NOT_FOUND', 'Account not found', 404);
   }
 
   // Collect externalIds that have a value
@@ -382,7 +350,9 @@ export async function bulkCreate(
 
   const toInsert = transactions.filter((t) => {
     if (t.externalId === undefined || t.externalId.trim() === '') return true;
-    return !existingExternalIds.has(t.externalId);
+    if (existingExternalIds.has(t.externalId)) return false;
+    existingExternalIds.add(t.externalId); // also skip repeats within the same batch
+    return true;
   });
 
   const duplicates = transactions.length - toInsert.length;
@@ -391,8 +361,22 @@ export async function bulkCreate(
     return { created: 0, duplicates };
   }
 
-  const withUserId = toInsert.map((t) => ({ ...t, userId }));
-  await createMany(withUserId);
+  const deltas = new Map<string, number>();
+  for (const t of toInsert) {
+    deltas.set(t.accountId, (deltas.get(t.accountId) ?? 0) + balanceEffect(t));
+  }
+
+  await inTransaction(async (session) => {
+    await createMany(
+      toInsert.map((t) => ({ ...t, userId })),
+      session,
+    );
+    for (const [accountId, delta] of deltas) {
+      await applyBalanceDelta(accountId, userId, delta, session);
+    }
+  });
+
+  void invalidateNetWorthCache(userId);
 
   return { created: toInsert.length, duplicates };
 }
@@ -408,11 +392,11 @@ export async function applyCategoryRule(
     .sort({ priority: -1 })
     .exec();
 
+  const text = description.toLowerCase();
+
   for (const rule of rules) {
-    const matched = rule.keywords.some((keyword) => {
-      const regex = new RegExp(keyword, 'i');
-      return regex.test(description);
-    });
+    // Keywords are literal text typed by the user, never regex patterns
+    const matched = rule.keywords.some((keyword) => text.includes(keyword.toLowerCase()));
 
     if (matched) {
       return rule.categoryId.toHexString();

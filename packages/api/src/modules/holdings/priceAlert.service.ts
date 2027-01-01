@@ -1,7 +1,7 @@
 import { pino } from 'pino';
+import { createNotification } from '../notifications/notification.service.js';
 import { HoldingModel } from './holding.model.js';
 import { findAllActive, markTriggered } from './priceAlert.repository.js';
-import { createNotification } from '../notifications/notification.service.js';
 
 const logger = pino({ name: 'priceAlert.service' });
 

@@ -103,14 +103,46 @@ export async function update(
   ).exec();
 }
 
-export async function updateBalance(id: string, userId: string, newBalance: number): Promise<void> {
+export async function updateBalance(
+  id: string,
+  userId: string,
+  newBalance: number,
+  session?: mongoose.ClientSession,
+): Promise<void> {
   await AccountModel.findOneAndUpdate(
     {
       _id: new mongoose.Types.ObjectId(id),
       userId: new mongoose.Types.ObjectId(userId),
     },
     { $set: { currentBalance: newBalance } },
+    session !== undefined ? { session } : {},
   ).exec();
+}
+
+/** Atomically adds `delta` (cents, may be negative). Returns false if the account is not the user's. */
+export async function incrementBalance(
+  id: string,
+  userId: string,
+  delta: number,
+  session?: mongoose.ClientSession,
+): Promise<boolean> {
+  const result = await AccountModel.updateOne(
+    {
+      _id: new mongoose.Types.ObjectId(id),
+      userId: new mongoose.Types.ObjectId(userId),
+    },
+    { $inc: { currentBalance: delta } },
+    session !== undefined ? { session } : {},
+  ).exec();
+  return result.matchedCount === 1;
+}
+
+export async function countOwned(ids: string[], userId: string): Promise<number> {
+  return AccountModel.countDocuments({
+    _id: { $in: ids.map((id) => new mongoose.Types.ObjectId(id)) },
+    userId: new mongoose.Types.ObjectId(userId),
+    isActive: true,
+  }).exec();
 }
 
 export async function archive(id: string, userId: string): Promise<boolean> {

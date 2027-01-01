@@ -2,6 +2,7 @@ import mongoose, { Schema, type Document, type Model } from 'mongoose';
 
 export type TransactionType = 'income' | 'expense' | 'transfer' | 'adjustment';
 export type TransactionSource = 'manual' | 'binance' | 'csv_import' | 'adjustment';
+export type AdjustmentDirection = 'in' | 'out';
 export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 export interface IRecurring {
@@ -25,6 +26,10 @@ export interface ITransaction extends Document {
   tags: string[];
   transferToAccountId?: mongoose.Types.ObjectId;
   exchangeRate?: number;
+  /** Shared by the two legs of a transfer so they are edited and deleted together. */
+  transferGroupId?: mongoose.Types.ObjectId;
+  /** Sign of an `adjustment`, whose amount is always positive. Missing means 'in'. */
+  direction?: AdjustmentDirection;
   attachments?: string[];
   recurring?: IRecurring;
   source: TransactionSource;
@@ -116,6 +121,15 @@ const TransactionSchema = new Schema<ITransaction>(
       min: 0,
       default: undefined,
     },
+    transferGroupId: {
+      type: Schema.Types.ObjectId,
+      default: undefined,
+    },
+    direction: {
+      type: String,
+      enum: ['in', 'out'],
+      default: undefined,
+    },
     attachments: {
       type: [String],
       default: [],
@@ -145,6 +159,7 @@ TransactionSchema.index({ userId: 1, date: -1 });
 TransactionSchema.index({ userId: 1, categoryId: 1, date: -1 });
 // Supports dashboard income/expense aggregations ordered by date desc.
 TransactionSchema.index({ userId: 1, type: 1, date: -1 });
+TransactionSchema.index({ transferGroupId: 1 }, { sparse: true });
 // Supports the recurring-transactions scheduler and upcoming-recurring queries.
 TransactionSchema.index({ userId: 1, 'recurring.nextDate': 1 });
 

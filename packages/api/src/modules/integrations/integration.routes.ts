@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { requireAuth } from '../../middlewares/authenticate.js';
 import {
@@ -9,7 +10,6 @@ import {
   IntegrationError,
 } from './integration.service.js';
 import { IntegrationCredentialsModel } from './integrationCredentials.model.js';
-import mongoose from 'mongoose';
 
 // ---------------------------------------------------------------------------
 // Request schemas

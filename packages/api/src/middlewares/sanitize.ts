@@ -1,5 +1,5 @@
-import fp from 'fastify-plugin';
 import type { FastifyInstance, FastifyPluginOptions } from 'fastify';
+import fp from 'fastify-plugin';
 import { sanitizeObject } from '../utils/sanitize.js';
 
 /**
@@ -15,20 +15,36 @@ export interface SanitizePluginOptions extends FastifyPluginOptions {
   maxStringLength?: number;
 }
 
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** Overrides the string cap for routes that receive files as text (CSV, base64). */
+    maxStringLength?: number;
+  }
+}
+
 async function sanitizePlugin(
   fastify: FastifyInstance,
   opts: SanitizePluginOptions,
 ): Promise<void> {
-  const maxStringLength = opts.maxStringLength ?? 10_000;
+  const defaultMaxStringLength = opts.maxStringLength ?? 10_000;
 
   fastify.addHook('preValidation', async (request) => {
+    const maxStringLength = request.routeOptions.config.maxStringLength ?? defaultMaxStringLength;
     if (request.body !== undefined && request.body !== null && typeof request.body === 'object') {
       sanitizeObject(request.body, { maxStringLength });
     }
-    if (request.query !== undefined && request.query !== null && typeof request.query === 'object') {
+    if (
+      request.query !== undefined &&
+      request.query !== null &&
+      typeof request.query === 'object'
+    ) {
       sanitizeObject(request.query, { maxStringLength });
     }
-    if (request.params !== undefined && request.params !== null && typeof request.params === 'object') {
+    if (
+      request.params !== undefined &&
+      request.params !== null &&
+      typeof request.params === 'object'
+    ) {
       sanitizeObject(request.params, { maxStringLength });
     }
   });

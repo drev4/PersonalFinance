@@ -1,10 +1,5 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
-import type {
-  FastifyInstance,
-  FastifyPluginOptions,
-  FastifyReply,
-  FastifyRequest,
-} from 'fastify';
 
 /**
  * Applies defence-in-depth response headers that complement `@fastify/helmet`.
@@ -21,13 +16,7 @@ import type {
  */
 
 /** Route prefixes whose responses must never be cached. */
-const NO_STORE_PREFIXES = [
-  '/auth/',
-  '/users/',
-  '/accounts/',
-  '/transactions/',
-  '/holdings/',
-];
+const NO_STORE_PREFIXES = ['/auth/', '/users/', '/accounts/', '/transactions/', '/holdings/'];
 
 function needsNoStore(url: string): boolean {
   // Strip query string before matching the pathname.
@@ -41,10 +30,7 @@ function needsNoStore(url: string): boolean {
   return false;
 }
 
-async function securityHeadersPlugin(
-  fastify: FastifyInstance,
-  _opts: FastifyPluginOptions,
-): Promise<void> {
+async function securityHeadersPlugin(fastify: FastifyInstance): Promise<void> {
   fastify.addHook(
     'onSend',
     async (request: FastifyRequest, reply: FastifyReply, payload: unknown) => {

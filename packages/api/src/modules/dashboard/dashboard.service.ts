@@ -1,18 +1,18 @@
 import mongoose from 'mongoose';
 import { pino } from 'pino';
-import { AccountModel } from '../accounts/account.model.js';
-import { TransactionModel, type ITransaction } from '../transactions/transaction.model.js';
+import { getRedisClient } from '../../config/redis.js';
 import { getRates, convertWithRates, type ExchangeRates } from '../../services/currency.service.js';
-import { CategoryModel } from '../categories/category.model.js';
+import { AccountModel } from '../accounts/account.model.js';
 import { BudgetModel } from '../budgets/budget.model.js';
-import { GoalModel } from '../goals/goal.model.js';
+import { CategoryModel } from '../categories/category.model.js';
 import { DebtModel } from '../debts/debt.model.js';
+import { GoalModel } from '../goals/goal.model.js';
+import { TransactionModel, type ITransaction } from '../transactions/transaction.model.js';
 import {
   getCashflow as repoCashflow,
   getSpendingByCategory as repoSpendingByCategory,
 } from '../transactions/transaction.repository.js';
 import { NetWorthSnapshotModel, type INetWorthBreakdown } from './netWorthSnapshot.model.js';
-import { getRedisClient } from '../../config/redis.js';
 
 const logger = pino({ name: 'dashboard.service' });
 
@@ -201,7 +201,7 @@ export async function getNetWorth(userId: string): Promise<NetWorthSummary> {
     const bucket = bucketForType(account.type);
     if (bucket === null) continue;
 
-    const accountCurrency = (account as any).currency ?? currency;
+    const accountCurrency = account.currency ?? currency;
     const balanceInBase = convertWithRates(
       account.currentBalance,
       accountCurrency,
@@ -218,7 +218,7 @@ export async function getNetWorth(userId: string): Promise<NetWorthSummary> {
     }
   }
 
-  for (const holding of holdings as any[]) {
+  for (const holding of holdings) {
     const bucket = bucketForType(holding.assetType);
     if (bucket === null) continue;
     const holdingCurrency = holding.currency ?? currency;
@@ -229,13 +229,8 @@ export async function getNetWorth(userId: string): Promise<NetWorthSummary> {
 
   // Include tracked debts from the Debt module (these may not have an Account counterpart)
   for (const debt of debts) {
-    const debtCurrency = (debt as any).currency ?? currency;
-    const balanceInBase = convertWithRates(
-      (debt as any).currentBalance,
-      debtCurrency,
-      currency,
-      rates,
-    );
+    const debtCurrency = debt.currency ?? currency;
+    const balanceInBase = convertWithRates(debt.currentBalance, debtCurrency, currency, rates);
     liabilities += balanceInBase;
     breakdown.debts += balanceInBase;
   }

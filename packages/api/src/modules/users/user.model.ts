@@ -1,5 +1,5 @@
-import mongoose, { Schema, type Document, type Model } from 'mongoose';
 import bcrypt from 'bcryptjs';
+import mongoose, { Schema, type Document, type Model } from 'mongoose';
 
 export interface IUserPreferences {
   locale: string;

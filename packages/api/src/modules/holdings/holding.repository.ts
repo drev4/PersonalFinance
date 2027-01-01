@@ -1,5 +1,10 @@
 import mongoose from 'mongoose';
-import { HoldingModel, type IHolding, type AssetType, type HoldingSource } from './holding.model.js';
+import {
+  HoldingModel,
+  type IHolding,
+  type AssetType,
+  type HoldingSource,
+} from './holding.model.js';
 
 export interface CreateHoldingDTO {
   userId: string;
@@ -42,20 +47,14 @@ export async function findByUser(userId: string): Promise<IHolding[]> {
     .exec();
 }
 
-export async function findById(
-  id: string,
-  userId: string,
-): Promise<IHolding | null> {
+export async function findById(id: string, userId: string): Promise<IHolding | null> {
   return HoldingModel.findOne({
     _id: new mongoose.Types.ObjectId(id),
     userId: new mongoose.Types.ObjectId(userId),
   }).exec();
 }
 
-export async function findBySymbol(
-  userId: string,
-  symbol: string,
-): Promise<IHolding | null> {
+export async function findBySymbol(userId: string, symbol: string): Promise<IHolding | null> {
   return HoldingModel.findOne({
     userId: new mongoose.Types.ObjectId(userId),
     symbol: symbol.toUpperCase(),
@@ -129,81 +128,7 @@ export async function update(
   ).exec();
 }
 
-/**
- * Updates currentPrice and priceUpdatedAt for ALL holdings with the given symbol
- * across ALL users. Used by price-update background jobs.
- *
- * Note: This is a legacy function kept for backwards compatibility.
- * For proper multi-currency support, use `updatePriceWithConversion` instead.
- */
-export async function updatePrice(
-  symbol: string,
-  price: number,
-  _source: string,
-): Promise<void> {
-  await HoldingModel.updateMany(
-    { symbol: symbol.toUpperCase() },
-    {
-      $set: {
-        currentPrice: price,
-        priceUpdatedAt: new Date(),
-      },
-    },
-  ).exec();
-}
-
-/**
- * Updates currentPrice for ALL holdings with a given symbol, converting from
- * the source currency to each holding's currency. Used for price-update jobs
- * with proper multi-currency support.
- */
-export async function updatePriceWithConversion(
-  symbol: string,
-  price: number,
-  fromCurrency: string,
-  _source: string,
-): Promise<void> {
-  const holdings = await HoldingModel.find({
-    symbol: symbol.toUpperCase(),
-  })
-    .select('_id currency')
-    .lean()
-    .exec();
-
-  if (holdings.length === 0) return;
-
-  // Group by currency to avoid duplicate conversions
-  const currencyGroups = new Map<string, string[]>();
-  for (const holding of holdings) {
-    const holdingCurrency = holding.currency.toUpperCase();
-    if (!currencyGroups.has(holdingCurrency)) {
-      currencyGroups.set(holdingCurrency, []);
-    }
-    currencyGroups.get(holdingCurrency)!.push(holding._id.toHexString());
-  }
-
-  // Update each group with its converted price
-  const now = new Date();
-  for (const [holdingCurrency, holdingIds] of currencyGroups) {
-    // In the update path, conversion will be done by holding.service if needed.
-    // For now, we'll store as-is and let the service handle conversion if needed.
-    // This is a simplified approach — ideally, we'd convert here too.
-    await HoldingModel.updateMany(
-      { _id: { $in: holdingIds.map(id => new mongoose.Types.ObjectId(id)) } },
-      {
-        $set: {
-          currentPrice: price,
-          priceUpdatedAt: now,
-        },
-      },
-    ).exec();
-  }
-}
-
-export async function deleteHolding(
-  id: string,
-  userId: string,
-): Promise<boolean> {
+export async function deleteHolding(id: string, userId: string): Promise<boolean> {
   const result = await HoldingModel.findOneAndDelete({
     _id: new mongoose.Types.ObjectId(id),
     userId: new mongoose.Types.ObjectId(userId),
@@ -216,6 +141,6 @@ export async function deleteHolding(
  * Used by price-update jobs to know which symbols to fetch.
  */
 export async function getUniqueSymbolsByType(assetType: AssetType): Promise<string[]> {
-  const results = await HoldingModel.distinct('symbol', { assetType }).exec() as string[];
+  const results = (await HoldingModel.distinct('symbol', { assetType }).exec()) as string[];
   return results;
 }
