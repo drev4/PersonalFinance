@@ -17,10 +17,10 @@ engineer is expected to follow.
 | A03 | Injection                          | Mitigated | Mongoose schemas cast all inputs. `$regex` values passed through `escapeRegex()`. `__proto__`/`constructor`/`prototype` stripped from every request body by the `sanitize-plugin` preValidation hook. |
 | A04 | Insecure Design                    | Mitigated | Rate-limit tiers per risk (auth, heavy, search, global). Refresh-token rotation with whitelist+blacklist in Redis. Email-enumeration defended by constant-time responses in login/forgot-password.    |
 | A05 | Security Misconfiguration          | Mitigated | Helmet CSP strict (`default-src 'self'`). Production env boot guard rejects short/default secrets and missing `FRONTEND_URL`. CORS whitelist resolved at boot per `NODE_ENV`.                         |
-| A06 | Vulnerable & Outdated Components   | Monitored | `pnpm audit --prod` runs in CI (see §4). Renovate/Dependabot PRs require green tests before merge.                                                                                                    |
+| A06 | Vulnerable & Outdated Components   | Manual    | Not automated yet: run `pnpm audit --prod` by hand (see §3).                                                                                                                                          |
 | A07 | Identification & Auth Failures     | Mitigated | `safeCompare()` for all token/hash checks (timing-safe). Account lockout enforced via IP-level ban after 3 bursts on auth routes. 2FA available; secrets stored encrypted with AES-GCM.               |
-| A08 | Software & Data Integrity Failures | Mitigated | Lock-file committed (`pnpm-lock.yaml`). CI verifies integrity on install. No dynamic `eval`/`Function` usage. Webhooks validated via HMAC.                                                            |
-| A09 | Security Logging & Monitoring      | Mitigated | `utils/logger.ts` with pino redaction of passwords, tokens, API secrets, 2FA codes, encryption IVs. Audit log retained 365 days (TTL). Access/error logs shipped via Fastify logger.                  |
+| A08 | Software & Data Integrity Failures | Mitigated | Lock-file committed (`pnpm-lock.yaml`). CI verifies integrity on install. No dynamic `eval`/`Function` usage.                                                                                         |
+| A09 | Security Logging & Monitoring      | Mitigated | `utils/logger.ts` with pino redaction of passwords, tokens, API secrets, 2FA codes, encryption IVs. Audit log retained 90 days (TTL). Access/error logs shipped via Fastify logger.                   |
 | A10 | Server-Side Request Forgery (SSRF) | Mitigated | Outbound HTTP limited to vetted integrations (CoinMarketCap, Finnhub, Binance, Plaid). No user-supplied URLs are fetched server-side.                                                                 |
 
 ---
@@ -46,16 +46,14 @@ engineer is expected to follow.
    - `ENCRYPTION_KEY`: `openssl rand -hex 32` (exactly 64 hex chars = 32 bytes).
 2. Add the new value to the secrets manager (AWS Secrets Manager / 1Password /
    Doppler — whichever the environment uses) under a versioned name.
-3. Re-encrypt existing ciphertexts if rotating `ENCRYPTION_KEY`:
-   - Run the migration script `scripts/rotate-encryption-key.ts` with
-     `OLD_ENCRYPTION_KEY` and `ENCRYPTION_KEY` set.
-   - The script decrypts with the old key and re-encrypts with the new one
-     per document; it is idempotent and resumable.
+3. Re-encrypt existing ciphertexts if rotating `ENCRYPTION_KEY`. **There is no
+   script for this yet**: without it, rotating the key makes stored 2FA secrets
+   and integration credentials unreadable.
 4. Deploy the new env to staging; run the full test suite + manual smoke test
    (login, integration add, 2FA enable, password reset).
 5. Promote to production during a low-traffic window.
-6. **Invalidate old JWTs** by bumping `JWT_KEY_VERSION` (if rolling) or
-   forcing logout-all via `POST /admin/sessions/revoke-all`.
+6. Old JWTs stop being valid as soon as the secrets change, so every user has
+   to log in again.
 7. Mark the rotation complete in the security ledger (Notion: "Secret Rotation
    Log").
 
@@ -70,28 +68,18 @@ engineer is expected to follow.
 
 ## 3. Dependency & Vulnerability Management
 
-### 3.1 `pnpm audit` in CI
+### 3.1 Audit
 
-The CI pipeline runs:
+Neither CI nor a bot checks dependencies yet. Before each release, run:
 
 ```bash
 pnpm audit --prod --audit-level=high
 ```
 
-- The step fails the build on any `high` or `critical` advisory against a
-  production dependency.
-- `dev` dependencies are audited separately (non-blocking) and triaged weekly.
-- Exceptions must be documented in `.pnpm-audit-ignore` with a CVE ID, a
-  justification, and a review deadline (max 30 days).
+Advisories under `packages__mobile` mostly concern Expo's build tooling, which
+is not part of the installed app. Those under `packages__api` matter most.
 
-### 3.2 Scheduled scans
-
-- **Daily** — Dependabot / Renovate opens PRs for patch-level bumps.
-- **Weekly** — Trivy scan of the built Docker image (`trivy image --severity HIGH,CRITICAL`).
-- **Monthly** — Manual review of `pnpm outdated` to keep minor/major bumps
-  from drifting too far.
-
-### 3.3 Disclosure
+### 3.2 Disclosure
 
 Security issues should be reported to `security@finanzas.app` (PGP key on the
 website). A first response is guaranteed within **48 hours**, a triage within
@@ -140,13 +128,13 @@ TTL can be built — Mongo will not silently change a TTL on an existing index.
 
 ## 6. Incident Response
 
-See `docs/runbooks/security-incident.md` for the full playbook. Quick links:
+There are no admin endpoints: these steps are done on the database and Redis.
 
 - **Suspected credential stuffing** — increase auth rate-limit ban to 1h;
   force password reset on matching accounts.
 - **Leaked integration secret** — rotate via §2.3 and notify the provider.
-- **Suspected data exfiltration** — freeze account (`PATCH /admin/users/:id/freeze`),
-  export audit log, engage legal/privacy lead.
+- **Suspected data exfiltration** — delete the account's refresh tokens in Redis,
+  export its audit log, engage legal/privacy lead.
 
 ---
 

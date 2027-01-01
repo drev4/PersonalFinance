@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
 # ---------------------------------------------------------------------------
 # setup-dev.sh — Bootstrap the local development environment
@@ -40,25 +41,38 @@ fi
 success "node v${NODE_VERSION}, pnpm ${PNPM_VERSION}, docker $(docker --version | awk '{print $3}' | tr -d ',')"
 
 # ---------------------------------------------------------------------------
-# 2. Copy .env if missing
+# 2. Create .env if missing
 # ---------------------------------------------------------------------------
 ENV_EXAMPLE="packages/api/.env.example"
 ENV_FILE="packages/api/.env"
 
-if [ -f "$ENV_EXAMPLE" ] && [ ! -f "$ENV_FILE" ]; then
-  cp "$ENV_EXAMPLE" "$ENV_FILE"
-  success "Copied ${ENV_EXAMPLE} -> ${ENV_FILE}"
-elif [ -f "$ENV_FILE" ]; then
-  warn "${ENV_FILE} already exists — skipping copy."
+if [ -f "$ENV_FILE" ]; then
+  warn "${ENV_FILE} already exists — leaving it as it is."
 else
-  warn "${ENV_EXAMPLE} not found — skipping .env setup. Create packages/api/.env manually."
+  # umask: the file holds secrets, so only its owner may read it
+  (
+    umask 077
+    node -e '
+      const { randomBytes } = require("node:crypto");
+      const fs = require("node:fs");
+      const [source, target] = process.argv.slice(1);
+      const secrets = { JWT_SECRET: 48, JWT_REFRESH_SECRET: 48, ENCRYPTION_KEY: 32 };
+      const env = fs
+        .readFileSync(source, "utf8")
+        .replace(/^(\w+)=$/gm, (line, key) =>
+          key in secrets ? line + randomBytes(secrets[key]).toString("hex") : line,
+        );
+      fs.writeFileSync(target, env);
+    ' "$ENV_EXAMPLE" "$ENV_FILE"
+  )
+  success "Created ${ENV_FILE} with new secrets."
 fi
 
 # ---------------------------------------------------------------------------
 # 3. Start Docker services
 # ---------------------------------------------------------------------------
 info "Starting Docker services (MongoDB + Redis)..."
-docker compose up -d
+docker compose up -d --wait
 success "Docker services are running."
 
 # ---------------------------------------------------------------------------
@@ -83,7 +97,7 @@ echo ""
 echo -e "  Services:"
 echo -e "    MongoDB  -> mongodb://localhost:27017/finanzas"
 echo -e "    Redis    -> redis://localhost:6379"
-echo -e "    API      -> http://localhost:3000"
+echo -e "    API      -> http://localhost:3001"
 echo -e "    Web      -> http://localhost:5173"
 echo ""
 echo -e "  Other useful scripts:"

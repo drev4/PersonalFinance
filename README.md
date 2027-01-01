@@ -60,36 +60,47 @@ Inside the API, each domain module follows `routes → service → repository �
 
 ## Getting started
 
-Requirements: Node.js ≥ 20, pnpm ≥ 9, MongoDB, Redis.
+Requirements: Node.js ≥ 20, pnpm ≥ 9 and Docker.
 
 ```bash
-pnpm install
-cp packages/api/.env.example packages/api/.env
-# fill in MONGO_URI, REDIS_URL, JWT_SECRET, JWT_REFRESH_SECRET, ENCRYPTION_KEY
-
+pnpm setup:dev    # creates packages/api/.env, starts MongoDB and Redis, installs dependencies
 pnpm dev          # runs api (3001) + web (5173) in parallel
 ```
 
-See `packages/api/.env.example` for the full list of environment variables (external API keys for Binance, CoinMarketCap, Finnhub, Plaid are optional).
+Then open http://localhost:5173 and create an account.
+
+Without Docker, run MongoDB and Redis yourself, `pnpm install`, copy `packages/api/.env.example` to `packages/api/.env` and fill in the secrets. MongoDB must run as a replica set, even with a single node, because transfers and recurring transactions use database transactions:
+
+```bash
+mongod --replSet rs0
+mongosh --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "localhost:27017" }] })'
+```
+
+`packages/api/.env.example` documents every variable. The keys for external services are optional: without them, prices are not updated and emails are not sent. Scheduled jobs are off by default in development (`ENABLE_JOBS`).
+
+The web app calls `http://localhost:3001` unless `VITE_API_URL` is set at build time. See `packages/mobile/README.md` for the mobile app.
 
 ## Scripts
 
 ```bash
-pnpm dev          # api + web in parallel
-pnpm build        # build all packages
-pnpm lint         # eslint
-pnpm typecheck    # TypeScript across all packages
-pnpm test         # vitest across all packages
-pnpm ios          # Expo iOS
-pnpm android      # Expo Android
+pnpm dev             # api + web in parallel (stops whatever is listening on 3001 and 5173)
+pnpm build           # build api and web
+pnpm lint            # eslint (api, web, shared)
+pnpm typecheck       # TypeScript across all packages
+pnpm test            # api and web tests
+pnpm check:contract  # fails if web or mobile call an endpoint the api does not have
+pnpm ios             # build and run the iOS app
+pnpm android         # build and run the Android app
 ```
 
-Pre-commit hooks (Husky + lint-staged) run ESLint, Prettier and a TypeScript check on staged files.
+To run one test file: `pnpm --filter=api exec vitest run <path>`.
+
+A pre-commit hook (Husky + lint-staged) runs ESLint and Prettier on staged files.
 
 ## Testing
 
-- API: unit tests for services with mocked repositories, integration tests against `mongodb-memory-server` and `ioredis-mock` (no mocked database in integration tests — a mock would hide broken migrations).
-- Web: component/hook tests with Testing Library, API mocked via MSW.
+- API: unit tests for services with mocked repositories, integration tests against `mongodb-memory-server` and `ioredis-mock` (no mocked database in integration tests — a mock would hide broken migrations). The first run downloads a MongoDB binary.
+- Web: component and API client tests with Testing Library, API mocked via MSW.
 
 ## Security
 
