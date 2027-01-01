@@ -21,6 +21,7 @@ import {
   Search,
   Target,
   X,
+  type LucideIcon,
 } from 'lucide-react-native';
 import { useAccounts } from '@/api/accounts';
 import client from '@/api/client';
@@ -62,7 +63,7 @@ interface SearchResponse {
 interface QuickNavItem {
   id: string;
   label: string;
-  icon: React.ComponentType<{ size: number; color: string; strokeWidth?: number }>;
+  icon: LucideIcon;
   route: string;
 }
 
@@ -100,7 +101,7 @@ interface ResultRowProps {
   sublabel?: string;
   meta?: string;
   metaColor?: string;
-  Icon: React.ComponentType<{ size: number; color: string; strokeWidth?: number }>;
+  Icon: LucideIcon;
   onPress: () => void;
 }
 
@@ -369,8 +370,8 @@ export default function SearchScreen(): React.ReactElement {
                       item.group === 'transaction'
                         ? ArrowLeftRight
                         : item.group === 'account'
-                        ? CreditCard
-                        : BarChart2
+                          ? CreditCard
+                          : BarChart2
                     }
                     onPress={() => navigate(item.route)}
                   />

@@ -1,3 +1,4 @@
+import { useConfigStore } from '@/stores/configStore';
 import client from './client';
 
 export const checkBackendHealth = async () => {
@@ -8,7 +9,7 @@ export const checkBackendHealth = async () => {
     return {
       ok: false,
       error: error?.message || 'Unknown error',
-      url: client.defaults.baseURL,
+      url: useConfigStore.getState().apiUrl,
     };
-  };
+  }
 };

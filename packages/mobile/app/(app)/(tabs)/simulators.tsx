@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
 import type React from 'react';
-import { Calculator, Home, TrendingUp } from 'lucide-react-native';
+import { Calculator, Home, TrendingUp, type LucideIcon } from 'lucide-react-native';
 import {
   useCalculateMortgage,
   useCalculateInvestment,
@@ -510,7 +510,7 @@ type CalcType = 'mortgage' | 'investment';
 const CALCULATORS: {
   id: CalcType;
   label: string;
-  icon: React.ComponentType<{ size: number; color: string; strokeWidth?: number }>;
+  icon: LucideIcon;
   description: string;
 }[] = [
   { id: 'mortgage', label: 'Hipoteca', icon: Home, description: 'Cuota mensual y amortización' },

@@ -5,8 +5,9 @@ import { useNotificationStore } from '@/stores/notificationStore';
 import client from '@/api/client';
 
 Notifications.setNotificationHandler({
-  handleNotification: async (notification) => ({
-    shouldShowAlert: true,
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
     shouldPlaySound: true,
     shouldSetBadge: true,
   }),
@@ -64,8 +65,8 @@ export const useNotificationSetup = () => {
     });
 
     return () => {
-      Notifications.removeNotificationSubscription(notificationListener);
-      Notifications.removeNotificationSubscription(responseListener);
+      notificationListener.remove();
+      responseListener.remove();
     };
   }, [accessToken]);
 };

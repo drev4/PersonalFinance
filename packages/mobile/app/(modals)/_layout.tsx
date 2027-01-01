@@ -6,7 +6,6 @@ export default function ModalsLayout() {
       screenOptions={{
         headerShown: false,
         presentation: 'card',
-        animationEnabled: true,
         gestureEnabled: true,
       }}
     />

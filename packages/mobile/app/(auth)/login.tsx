@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Fingerprint } from 'lucide-react-native';
-import { useLogin } from '@/api/auth';
+import { useLogin, useTwoFactorLogin } from '@/api/auth';
 import { checkBackendHealth } from '@/api/health';
 import { radius, spacing, type ThemeColors, getShadow } from '@/theme';
 import { useTheme } from '@/theme/useTheme';
@@ -33,7 +33,12 @@ export default function LoginScreen() {
   const [biometricError, setBiometricError] = useState(false);
   const [forceShowForm, setForceShowForm] = useState(false);
   const autoTriggered = useRef(false);
-  const { mutate: login, isPending, error } = useLogin();
+  const [tempToken, setTempToken] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState('');
+  const passwordLogin = useLogin(setTempToken);
+  const twoFactorLogin = useTwoFactorLogin();
+  const isPending = passwordLogin.isPending || twoFactorLogin.isPending;
+  const error = tempToken ? twoFactorLogin.error : passwordLogin.error;
 
   const { colors, shadow, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, shadow, isDark), [colors, shadow, isDark]);
@@ -81,7 +86,17 @@ export default function LoginScreen() {
       alert('Por favor introduce tu email y contraseña');
       return;
     }
-    login({ email, password });
+    passwordLogin.mutate({ email, password });
+  };
+
+  const handleTwoFactorLogin = () => {
+    if (tempToken) twoFactorLogin.mutate({ tempToken, totpCode });
+  };
+
+  const handleBackToPassword = () => {
+    setTempToken(null);
+    setTotpCode('');
+    twoFactorLogin.reset();
   };
 
   // ── Pantalla de bloqueo ────────────────────────────────────────────────────
@@ -118,8 +133,8 @@ export default function LoginScreen() {
               {biometricLoading
                 ? 'Verificando...'
                 : biometricError
-                ? 'No reconocido. Toca para reintentar'
-                : `Toca para usar ${biometricLabel}`}
+                  ? 'No reconocido. Toca para reintentar'
+                  : `Toca para usar ${biometricLabel}`}
             </Text>
           </View>
 
@@ -131,6 +146,74 @@ export default function LoginScreen() {
             <Text style={styles.usePasswordText}>Usar contraseña</Text>
           </TouchableOpacity>
         </View>
+      </SafeAreaView>
+    );
+  }
+
+  // ── Verificación en dos pasos ──────────────────────────────────────────────
+  if (tempToken) {
+    const canSubmit = totpCode.length === 6 && !isPending;
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.headerSection}>
+            <View style={styles.logoMark} />
+            <Text style={styles.appName}>Verificación en dos pasos</Text>
+            <Text style={styles.tagline}>
+              Introduce el código de 6 dígitos de tu app de autenticación
+            </Text>
+          </View>
+
+          <View style={styles.form}>
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Código</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="000000"
+                placeholderTextColor={colors.textTertiary}
+                value={totpCode}
+                onChangeText={(text) => setTotpCode(text.replace(/\D/g, ''))}
+                editable={!isPending}
+                keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
+                maxLength={6}
+                autoFocus
+                keyboardAppearance={isDark ? 'dark' : 'light'}
+              />
+            </View>
+
+            {error && (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{error.message}</Text>
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={[styles.button, !canSubmit && styles.buttonDisabled]}
+              onPress={handleTwoFactorLogin}
+              disabled={!canSubmit}
+              activeOpacity={0.85}
+            >
+              {isPending ? (
+                <ActivityIndicator color={colors.white} />
+              ) : (
+                <Text style={styles.buttonText}>Verificar</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.registerLink}
+              onPress={handleBackToPassword}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.registerLinkBold}>Volver</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -157,7 +240,7 @@ export default function LoginScreen() {
             <Text style={styles.label}>Correo electrónico</Text>
             <TextInput
               style={styles.input}
-              placeholder="your@email.com"
+              placeholder="tu@correo.com"
               placeholderTextColor={colors.textTertiary}
               value={email}
               onChangeText={setEmail}

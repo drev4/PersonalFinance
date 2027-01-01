@@ -31,6 +31,7 @@ import {
   Coins,
   Layers,
   X,
+  type LucideIcon,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { radius, spacing, type ThemeColors, getShadow } from '@/theme';
@@ -49,9 +50,7 @@ import * as Haptics from 'expo-haptics';
 
 // ── Account type config ───────────────────────────────────────────────────────
 
-type IconComponent = React.ComponentType<{ size: number; color: string; strokeWidth?: number }>;
-
-const TYPE_ICON: Record<AccountType, IconComponent> = {
+const TYPE_ICON: Record<AccountType, LucideIcon> = {
   checking: Landmark,
   savings: Coins,
   cash: Wallet,
