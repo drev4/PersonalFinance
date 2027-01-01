@@ -8,9 +8,6 @@ import {
   Repeat,
   Tag,
   Receipt,
-  RefreshCw,
-  Flag,
-  Share2,
   Download,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -39,8 +36,11 @@ import {
 import { TopBar } from '../../components/ui/TopBar';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCategories } from '../../hooks/useCategories';
+import { useExportCsv } from '../../hooks/useReports';
 import { useTransactions, useTransactionTags } from '../../hooks/useTransactions';
-import { formatDate } from '../../lib/formatters';
+import { formatDate, getSignedAmount, getTransactionTypeLabel } from '../../lib/formatters';
+import { getIcon } from '../../lib/icons';
+import { cn } from '../../lib/utils';
 import type { Transaction, Category, Account } from '../../types/api';
 
 // ─── Table skeleton ───────────────────────────────────────────────────────────
@@ -87,22 +87,14 @@ function TxDetailPanel({ tx, categories, accounts }: TxDetailPanelProps): React.
   const cat = categories.find((c) => c._id === tx.categoryId);
   const account = accounts.find((a) => a._id === tx.accountId);
   const isIncome = tx.type === 'income';
-
-  const typeLabel =
-    tx.type === 'income'
-      ? 'Ingreso'
-      : tx.type === 'expense'
-        ? 'Gasto'
-        : tx.type === 'transfer'
-          ? 'Transferencia'
-          : 'Ajuste';
+  const Icon = getIcon(cat?.icon, Receipt);
 
   return (
     <div className="animate-slide-in-right">
       {/* Header centrado */}
       <div style={{ textAlign: 'center', marginBottom: 24 }}>
         <CatChip
-          icon={cat ? <span style={{ fontSize: 18 }}>{cat.icon}</span> : <Receipt size={18} />}
+          icon={<Icon size={22} aria-hidden="true" />}
           color={cat?.color ? `${cat.color}25` : 'var(--surface-3)'}
           fg={cat?.color ?? 'var(--text-2)'}
           size={56}
@@ -110,14 +102,14 @@ function TxDetailPanel({ tx, categories, accounts }: TxDetailPanelProps): React.
         <div style={{ fontSize: 13, color: 'var(--text-3)', marginTop: 12 }}>{tx.description}</div>
         <div style={{ marginTop: 8 }}>
           <Amount
-            value={tx.amount}
+            value={getSignedAmount(tx)}
             size={36}
             sign
             color={isIncome ? 'var(--accent)' : 'var(--text)'}
           />
         </div>
         <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center', gap: 6 }}>
-          <Pill>{typeLabel}</Pill>
+          <Pill>{getTransactionTypeLabel(tx)}</Pill>
         </div>
       </div>
 
@@ -149,36 +141,6 @@ function TxDetailPanel({ tx, categories, accounts }: TxDetailPanelProps): React.
             <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{row.label}</span>
             <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>{row.value}</span>
           </div>
-        ))}
-      </div>
-
-      {/* Acciones 2×2 */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        {[
-          { icon: <Receipt size={16} />, label: 'Recibo' },
-          { icon: <RefreshCw size={16} />, label: 'Repetir' },
-          { icon: <Flag size={16} />, label: 'Marcar' },
-          { icon: <Share2 size={16} />, label: 'Compartir' },
-        ].map(({ icon, label }) => (
-          <button
-            key={label}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 6,
-              padding: 12,
-              background: 'var(--surface)',
-              border: '0.5px solid var(--hairline)',
-              borderRadius: 12,
-              color: 'var(--text-2)',
-              fontSize: 12,
-              cursor: 'pointer',
-            }}
-          >
-            {icon}
-            <span>{label}</span>
-          </button>
         ))}
       </div>
     </div>
@@ -220,7 +182,7 @@ export default function TransactionsPage(): React.ReactElement {
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
 
-  const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
 
   // Filter state
   const [from, setFrom] = useState(DEFAULT_FROM);
@@ -267,6 +229,7 @@ export default function TransactionsPage(): React.ReactElement {
 
   const { data, isLoading } = useTransactions(filters);
   const transactions = data?.data ?? [];
+  const selectedTx = transactions.find((tx) => tx._id === selectedTxId);
   const meta = data?.meta;
   const totalPages = meta?.totalPages ?? 1;
 
@@ -294,6 +257,18 @@ export default function TransactionsPage(): React.ReactElement {
     t.toLowerCase().includes(tagSearch.toLowerCase()),
   );
 
+  const exportCsv = useExportCsv();
+
+  function handleExport(): void {
+    exportCsv.mutate({
+      from,
+      to,
+      accountId: accountId || undefined,
+      categoryId: categoryId || undefined,
+      type: type || undefined,
+    });
+  }
+
   // Sync type filter from segmented control
   function handleSetType(val: string): void {
     setType(val);
@@ -306,7 +281,7 @@ export default function TransactionsPage(): React.ReactElement {
         title="Movimientos"
         subtitle="Todas las cuentas"
         action={
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -341,13 +316,15 @@ export default function TransactionsPage(): React.ReactElement {
 
       <div className="web-tx-grid" style={{ flex: 1, minHeight: 0 }}>
         {/* ── Left: list ── */}
-        <div style={{ padding: '20px 32px 40px', overflow: 'auto' }}>
+        <div className="min-w-0 overflow-auto px-4 pb-10 pt-5 sm:px-8">
           {/* Segmented control + filter/export buttons */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 8,
               marginBottom: 16,
             }}
           >
@@ -423,6 +400,9 @@ export default function TransactionsPage(): React.ReactElement {
                 )}
               </button>
               <button
+                type="button"
+                onClick={handleExport}
+                disabled={exportCsv.isPending}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -438,10 +418,16 @@ export default function TransactionsPage(): React.ReactElement {
                 }}
               >
                 <Download size={13} />
-                Exportar
+                {exportCsv.isPending ? 'Exportando…' : 'Exportar'}
               </button>
             </div>
           </div>
+
+          {exportCsv.isError && (
+            <p className="mb-4 text-sm text-red-600" role="alert">
+              {exportCsv.error.message}
+            </p>
+          )}
 
           {/* Advanced filters panel */}
           {filtersOpen && (
@@ -654,14 +640,17 @@ export default function TransactionsPage(): React.ReactElement {
                     <TableHead
                       key={h}
                       style={{
-                        padding: '12px 16px',
                         fontSize: 11,
                         color: 'var(--text-3)',
                         fontWeight: 500,
                         textTransform: 'uppercase',
                         letterSpacing: 0.4,
                       }}
-                      className={h === 'Importe' ? 'text-right' : h === '' ? 'w-10' : ''}
+                      className={cn(
+                        h === 'Importe' && 'text-right',
+                        h === '' && 'w-10',
+                        (h === 'Categoría' || h === 'Cuenta') && 'hidden sm:table-cell',
+                      )}
                     >
                       {h}
                     </TableHead>
@@ -686,8 +675,8 @@ export default function TransactionsPage(): React.ReactElement {
                     <TransactionRow
                       key={tx._id}
                       transaction={tx}
-                      isSelected={selectedTx?._id === tx._id}
-                      onSelect={() => setSelectedTx(tx)}
+                      isSelected={selectedTxId === tx._id}
+                      onSelect={() => setSelectedTxId(tx._id)}
                     />
                   ))
                 )}
@@ -729,16 +718,19 @@ export default function TransactionsPage(): React.ReactElement {
         </div>
 
         {/* ── Right: detail panel ── */}
-        <aside
-          style={{
-            borderLeft: '0.5px solid var(--hairline)',
-            overflow: 'auto',
-            padding: 24,
-            background: 'rgba(20,20,20,0.4)',
-          }}
-        >
+        <aside className="web-tx-detail" data-open={selectedTx !== undefined}>
           {selectedTx ? (
-            <TxDetailPanel tx={selectedTx} categories={categories} accounts={accounts} />
+            <>
+              <button
+                type="button"
+                className="web-tx-detail-close float-right rounded p-1 text-gray-400 hover:text-gray-600"
+                onClick={() => setSelectedTxId(null)}
+                aria-label="Cerrar detalle"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+              <TxDetailPanel tx={selectedTx} categories={categories} accounts={accounts} />
+            </>
           ) : (
             <EmptyDetailPanel />
           )}

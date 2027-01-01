@@ -1,4 +1,8 @@
 import mongoose from 'mongoose';
+import { CategoryModel } from '../categories/category.model.js';
+import { TransactionModel } from '../transactions/transaction.model.js';
+import { NOT_A_TEMPLATE } from '../transactions/transaction.repository.js';
+import type { IBudget } from './budget.model.js';
 import {
   findByUser,
   findById,
@@ -8,9 +12,6 @@ import {
   type CreateBudgetDTO,
   type UpdateBudgetDTO,
 } from './budget.repository.js';
-import type { IBudget } from './budget.model.js';
-import { CategoryModel } from '../categories/category.model.js';
-import { TransactionModel } from '../transactions/transaction.model.js';
 
 // ---- Error class -------------------------------------------------------------
 
@@ -116,6 +117,7 @@ async function getSpendingForCategories(
         type: 'expense',
         date: { $gte: from, $lte: to },
         categoryId: { $in: categoryIds },
+        ...NOT_A_TEMPLATE,
       },
     },
     {
@@ -155,14 +157,9 @@ export async function getUserBudgets(userId: string): Promise<IBudget[]> {
   return findByUser(userId);
 }
 
-export async function createBudget(
-  userId: string,
-  dto: CreateBudgetDTO,
-): Promise<IBudget> {
+export async function createBudget(userId: string, dto: CreateBudgetDTO): Promise<IBudget> {
   if (dto.items.length > 0) {
-    const categoryIds = dto.items.map(
-      (item) => new mongoose.Types.ObjectId(item.categoryId),
-    );
+    const categoryIds = dto.items.map((item) => new mongoose.Types.ObjectId(item.categoryId));
 
     const ownedCategories = await CategoryModel.find({
       _id: { $in: categoryIds },
@@ -172,9 +169,7 @@ export async function createBudget(
       .select('_id')
       .exec();
 
-    const ownedIds = new Set(
-      ownedCategories.map((c) => c._id.toHexString()),
-    );
+    const ownedIds = new Set(ownedCategories.map((c) => c._id.toHexString()));
 
     for (const item of dto.items) {
       if (!ownedIds.has(item.categoryId)) {
@@ -197,9 +192,7 @@ export async function updateBudget(
 ): Promise<IBudget> {
   // Validate categories on update if items are provided
   if (dto.items !== undefined && dto.items.length > 0) {
-    const categoryIds = dto.items.map(
-      (item) => new mongoose.Types.ObjectId(item.categoryId),
-    );
+    const categoryIds = dto.items.map((item) => new mongoose.Types.ObjectId(item.categoryId));
 
     const ownedCategories = await CategoryModel.find({
       _id: { $in: categoryIds },
@@ -209,9 +202,7 @@ export async function updateBudget(
       .select('_id')
       .exec();
 
-    const ownedIds = new Set(
-      ownedCategories.map((c) => c._id.toHexString()),
-    );
+    const ownedIds = new Set(ownedCategories.map((c) => c._id.toHexString()));
 
     for (const item of dto.items) {
       if (!ownedIds.has(item.categoryId)) {
@@ -231,10 +222,7 @@ export async function updateBudget(
   return updated;
 }
 
-export async function deleteBudget(
-  userId: string,
-  budgetId: string,
-): Promise<void> {
+export async function deleteBudget(userId: string, budgetId: string): Promise<void> {
   const success = await deactivate(budgetId, userId);
   if (!success) {
     throw new BudgetError('BUDGET_NOT_FOUND', 'Budget not found', 404);
@@ -251,10 +239,7 @@ export async function getBudgetProgress(
     throw new BudgetError('BUDGET_NOT_FOUND', 'Budget not found', 404);
   }
 
-  const { start: periodStart, end: periodEnd } = getPeriodRange(
-    budget.period,
-    referenceDate,
-  );
+  const { start: periodStart, end: periodEnd } = getPeriodRange(budget.period, referenceDate);
 
   const categoryIds = budget.items.map((item) => item.categoryId);
 
@@ -266,33 +251,17 @@ export async function getBudgetProgress(
     .exec();
 
   const categoryMeta = new Map(
-    categories.map((c) => [
-      c._id.toHexString(),
-      { name: c.name, color: c.color },
-    ]),
+    categories.map((c) => [c._id.toHexString(), { name: c.name, color: c.color }]),
   );
 
   // Spending in current period
-  const spendingMap = await getSpendingForCategories(
-    userId,
-    categoryIds,
-    periodStart,
-    periodEnd,
-  );
+  const spendingMap = await getSpendingForCategories(userId, categoryIds, periodStart, periodEnd);
 
   // Rollover: compute previous-period surpluses per item and add to budgeted
-  let rolloverMap = new Map<string, number>();
+  const rolloverMap = new Map<string, number>();
   if (budget.rollover) {
-    const { start: prevStart, end: prevEnd } = getPreviousPeriodRange(
-      budget.period,
-      referenceDate,
-    );
-    const prevSpendingMap = await getSpendingForCategories(
-      userId,
-      categoryIds,
-      prevStart,
-      prevEnd,
-    );
+    const { start: prevStart, end: prevEnd } = getPreviousPeriodRange(budget.period, referenceDate);
+    const prevSpendingMap = await getSpendingForCategories(userId, categoryIds, prevStart, prevEnd);
 
     for (const item of budget.items) {
       const catId = item.categoryId.toHexString();
@@ -333,8 +302,7 @@ export async function getBudgetProgress(
   });
 
   const remaining = totalBudgeted - totalSpent;
-  const percentageUsed =
-    totalBudgeted > 0 ? (totalSpent / totalBudgeted) * 100 : 0;
+  const percentageUsed = totalBudgeted > 0 ? (totalSpent / totalBudgeted) * 100 : 0;
 
   return {
     budgetId: budget._id.toHexString(),

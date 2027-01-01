@@ -6,6 +6,7 @@ import { accountKeys } from './useAccounts';
 import { transactionKeys } from './useTransactions';
 
 const PREFETCH_STALE_TIME = 1000 * 60 * 5; // 5 minutes
+const DEFAULT_FILTERS = { page: 1, limit: 20 };
 
 /**
  * Returns a stable callback that prefetches the accounts list.
@@ -31,12 +32,10 @@ export function usePrefetchAccounts(): () => void {
 export function usePrefetchTransactions(): () => void {
   const queryClient = useQueryClient();
 
-  const defaultFilters = { page: 1, limit: 20 } as const;
-
   return useCallback(() => {
     void queryClient.prefetchQuery({
-      queryKey: transactionKeys.list(defaultFilters),
-      queryFn: () => getTransactions(defaultFilters),
+      queryKey: transactionKeys.list(DEFAULT_FILTERS),
+      queryFn: () => getTransactions(DEFAULT_FILTERS),
       staleTime: PREFETCH_STALE_TIME,
     });
   }, [queryClient]);

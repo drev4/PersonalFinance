@@ -80,7 +80,7 @@ export function DebtCard({ debt }: DebtCardProps): React.ReactElement {
               size="sm"
               className="h-8 w-8 p-0 text-gray-400 hover:text-gray-600"
               onClick={() => setMenuOpen((v) => !v)}
-              aria-label="Mas opciones"
+              aria-label="Más opciones"
               aria-expanded={menuOpen}
             >
               <MoreVertical className="h-4 w-4" aria-hidden="true" />

@@ -55,6 +55,9 @@ jobs:
       - name: Run typecheck
         run: pnpm typecheck
 
+      - name: Check that web and mobile only call existing endpoints
+        run: pnpm check:contract
+
   # ---------------------------------------------------------------------------
   # Test — API (needs MongoDB + Redis)
   # ---------------------------------------------------------------------------

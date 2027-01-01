@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Download, PartyPopper, Save } from 'lucide-react';
+import { PartyPopper, Save } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
@@ -14,7 +14,6 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { z } from 'zod';
-import { downloadSimulationPdf } from '../../api/simulators.api';
 import ResultsCard from '../../components/simulators/ResultsCard';
 import SaveSimulationDialog from '../../components/simulators/SaveSimulationDialog';
 import SimulatorLayout from '../../components/simulators/SimulatorLayout';
@@ -36,16 +35,20 @@ import type { RetirementResult, YearlyProjection } from '../../types/api';
 
 const schema = z
   .object({
-    currentAge: z.coerce.number().int().min(18, 'Min 18 anos').max(64, 'Max 64 anos'),
-    retirementAge: z.coerce.number().int().min(55, 'Min 55 anos').max(70, 'Max 70 anos'),
-    targetMonthlyIncome: z.coerce.number().positive('Debe ser un valor positivo'),
-    currentSavings: z.coerce.number().min(0, 'Debe ser 0 o mayor'),
-    expectedReturn: z.coerce.number().min(0.1, 'Min 0.1%').max(20, 'Max 20%'),
-    inflationRate: z.coerce.number().min(0).max(20),
-    lifeExpectancy: z.coerce.number().int().min(65, 'Min 65').max(110, 'Max 110'),
+    currentAge: z.coerce.number<number>().int().min(18, 'Mínimo 18 años').max(64, 'Máximo 64 años'),
+    retirementAge: z.coerce
+      .number<number>()
+      .int()
+      .min(55, 'Mínimo 55 años')
+      .max(70, 'Máximo 70 años'),
+    targetMonthlyIncome: z.coerce.number<number>().positive('Debe ser un valor positivo'),
+    currentSavings: z.coerce.number<number>().min(0, 'Debe ser 0 o mayor'),
+    expectedReturn: z.coerce.number<number>().min(0.1, 'Mínimo 0,1 %').max(20, 'Máximo 20 %'),
+    inflationRate: z.coerce.number<number>().min(0).max(20),
+    lifeExpectancy: z.coerce.number<number>().int().min(65, 'Mínimo 65').max(110, 'Máximo 110'),
   })
   .refine((d) => d.retirementAge > d.currentAge, {
-    message: 'La edad de jubilacion debe ser mayor que la edad actual',
+    message: 'La edad de jubilación debe ser mayor que la edad actual',
     path: ['retirementAge'],
   });
 
@@ -83,7 +86,7 @@ function EmptyResults(): React.ReactElement {
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white py-16 text-center shadow-sm">
       <p className="text-sm text-gray-400">
-        Rellena el formulario y pulsa &quot;Calcular&quot; para ver tu planificacion.
+        Rellena el formulario y pulsa &quot;Calcular&quot; para ver tu planificación.
       </p>
     </div>
   );
@@ -115,29 +118,15 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
       description: 'Con tu ahorro actual + mensual',
     },
     {
-      label: 'Anos hasta jubilacion',
+      label: 'Años hasta jubilación',
       value: String(result.yearsToRetirement),
     },
     {
-      label: 'Deficit',
+      label: 'Déficit',
       value: result.shortfall > 0 ? formatEur(result.shortfall) : '0 €',
       color: result.shortfall > 0 ? 'text-red-600' : 'text-green-600',
     },
   ];
-
-  async function handleDownloadPdf(): Promise<void> {
-    try {
-      const blob = await downloadSimulationPdf('preview');
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'jubilacion.pdf';
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      // needs saved ID
-    }
-  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -154,7 +143,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
                 Ya tienes suficiente para jubilarte
               </p>
               <p className="mt-1 text-sm text-green-700">
-                Con tus ahorros actuales y la rentabilidad esperada, alcanzaras el capital necesario
+                Con tus ahorros actuales y la rentabilidad esperada, alcanzarás el capital necesario
                 para cubrir tu renta mensual deseada.
               </p>
             </div>
@@ -182,7 +171,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
         <div className="space-y-2 text-sm text-gray-600">
           <p>
             Con tus ahorros actuales ({formatEur(inputs.currentSavings * 100)}) y la rentabilidad
-            del {inputs.expectedReturn}% llegaras a{' '}
+            del {inputs.expectedReturn}% llegarás a{' '}
             <span className="font-medium text-gray-900">{formatEur(result.projectedNestEgg)}</span>.
           </p>
           {result.shortfall > 0 ? (
@@ -204,7 +193,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
       {result.annualProjection.length > 0 && (
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <h3 className="mb-3 text-sm font-semibold text-gray-900">
-            Proyeccion del capital acumulado
+            Proyección del capital acumulado
           </h3>
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
@@ -214,7 +203,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
                 tick={{ fontSize: 11, fill: '#9ca3af' }}
                 tickLine={false}
                 label={{
-                  value: 'Ano',
+                  value: 'Año',
                   position: 'insideBottom',
                   offset: -2,
                   fontSize: 11,
@@ -230,7 +219,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
               />
               <Tooltip
                 formatter={(value: number, name: string) => [formatEur(value * 100), name]}
-                labelFormatter={(label: number) => `Ano ${label}`}
+                labelFormatter={(label: number) => `Año ${label}`}
                 contentStyle={{ fontSize: 12, borderRadius: 8 }}
               />
               <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
@@ -256,15 +245,14 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
         </div>
       )}
 
-      <div className="flex gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => setSaveOpen(true)} variant="outline" className="gap-2">
           <Save className="h-4 w-4" aria-hidden="true" />
-          Guardar simulacion
+          Guardar simulación
         </Button>
-        <Button onClick={handleDownloadPdf} variant="outline" className="gap-2">
-          <Download className="h-4 w-4" aria-hidden="true" />
-          Descargar PDF
-        </Button>
+        <p className="text-xs text-gray-500">
+          Al guardarla podrás descargar el PDF desde Simulaciones guardadas.
+        </p>
       </div>
 
       <SaveSimulationDialog
@@ -316,7 +304,7 @@ export default function RetirementPage(): React.ReactElement {
 
   const formNode = (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
         <FormField
           control={form.control}
           name="currentAge"
@@ -336,7 +324,7 @@ export default function RetirementPage(): React.ReactElement {
           name="retirementAge"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Edad de jubilacion</FormLabel>
+              <FormLabel>Edad de jubilación</FormLabel>
               <FormControl>
                 <Input type="number" min="55" max="70" step="1" placeholder="65" {...field} />
               </FormControl>
@@ -393,7 +381,7 @@ export default function RetirementPage(): React.ReactElement {
           name="inflationRate"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Inflacion esperada (%)</FormLabel>
+              <FormLabel>Inflación esperada (%)</FormLabel>
               <FormControl>
                 <Input type="number" min="0" max="20" step="0.1" placeholder="2.0" {...field} />
               </FormControl>
@@ -412,7 +400,7 @@ export default function RetirementPage(): React.ReactElement {
                 <Input type="number" min="65" max="110" step="1" placeholder="85" {...field} />
               </FormControl>
               <FormDescription>
-                Anos que deseas que dure tu patrimonio tras jubilarte.
+                Años que deseas que dure tu patrimonio tras jubilarte.
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -440,7 +428,7 @@ export default function RetirementPage(): React.ReactElement {
 
   return (
     <SimulatorLayout
-      title="Simulador de jubilacion"
+      title="Simulador de jubilación"
       description="Planifica cuanto necesitas ahorrar para alcanzar la renta mensual deseada al jubilarte."
       form={formNode}
       results={resultsNode}

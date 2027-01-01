@@ -58,7 +58,7 @@ export default function SaveSimulationDialog({
           <div className="flex flex-col items-center gap-4 py-4 text-center">
             <CheckCircle className="h-12 w-12 text-green-500" aria-hidden="true" />
             <div>
-              <p className="text-base font-semibold text-gray-900">Simulacion guardada</p>
+              <p className="text-base font-semibold text-gray-900">Simulación guardada</p>
               <p className="mt-1 text-sm text-gray-500">
                 Puedes acceder a ella en cualquier momento.
               </p>
@@ -77,15 +77,15 @@ export default function SaveSimulationDialog({
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>Guardar simulacion</DialogTitle>
+              <DialogTitle>Guardar simulación</DialogTitle>
               <DialogDescription>
-                Dale un nombre para identificarla facilmente mas adelante.
+                Dale un nombre para identificarla fácilmente más adelante.
               </DialogDescription>
             </DialogHeader>
 
             <div className="py-2">
               <label htmlFor="sim-name" className="mb-1.5 block text-sm font-medium text-gray-700">
-                Nombre de la simulacion
+                Nombre de la simulación
               </label>
               <Input
                 id="sim-name"

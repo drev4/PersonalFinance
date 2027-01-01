@@ -63,7 +63,7 @@ const ASSET_TYPE_OPTIONS: AssetTypeOption[] = [
   },
   {
     type: 'stock',
-    label: 'Accion',
+    label: 'Acción',
     description: 'Apple, Tesla, Inditex...',
     icon: <BarChart2 className="h-6 w-6" aria-hidden="true" />,
     color: 'border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-400',
@@ -78,7 +78,7 @@ const ASSET_TYPE_OPTIONS: AssetTypeOption[] = [
   {
     type: 'bond',
     label: 'Bono',
-    description: 'Renta fija, deuda publica',
+    description: 'Renta fija, deuda pública',
     icon: <Landmark className="h-6 w-6" aria-hidden="true" />,
     color: 'border-gray-200 bg-gray-50 text-gray-700 hover:border-gray-400',
   },
@@ -132,8 +132,8 @@ function TickerStep({
           sublabel: o.sublabel,
         }))}
         isLoading={isFetching}
-        placeholder={`Buscar por simbolo o nombre...`}
-        emptyMessage="No se encontraron activos con ese termino."
+        placeholder={`Buscar por símbolo o nombre...`}
+        emptyMessage="No se encontraron activos con ese término."
       />
       {selectedSymbol && (
         <p className="text-xs text-gray-500">
@@ -177,7 +177,7 @@ export default function HoldingFormDialog({
     control,
     reset,
     formState: { errors },
-  } = useForm<HoldingFormValues>({
+  } = useForm<z.input<typeof holdingSchema>, unknown, HoldingFormValues>({
     resolver: zodResolver(holdingSchema),
     defaultValues: {
       accountId: editing?.accountId ?? '',
@@ -279,7 +279,7 @@ export default function HoldingFormDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {isEditing ? `Editar ${editing?.symbol ?? 'posicion'}` : 'Anadir posicion'}
+            {isEditing ? `Editar ${editing?.symbol ?? 'posicion'}` : 'Añadir posición'}
           </DialogTitle>
         </DialogHeader>
 
@@ -287,7 +287,7 @@ export default function HoldingFormDialog({
         {!isEditing && step === 1 && (
           <div className="space-y-4">
             <p className="text-sm text-gray-500">
-              Selecciona el tipo de activo que quieres anadir:
+              Selecciona el tipo de activo que quieres añadir:
             </p>
             <div className="grid grid-cols-2 gap-3">
               {ASSET_TYPE_OPTIONS.map((opt) => (
@@ -312,7 +312,7 @@ export default function HoldingFormDialog({
 
         {/* ── CREATE MODE — Step 2: form ─────────────────────────────────── */}
         {!isEditing && step === 2 && (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             {/* Back button */}
             <button
               type="button"
@@ -444,7 +444,7 @@ export default function HoldingFormDialog({
               )}
               {!accountsLoading && investmentAccounts.length === 0 && (
                 <p className="text-xs text-amber-600">
-                  No tienes cuentas de tipo Cripto o Inversion. Crea una primero.
+                  No tienes cuentas de tipo Cripto o Inversión. Crea una primero.
                 </p>
               )}
             </div>
@@ -465,7 +465,7 @@ export default function HoldingFormDialog({
                 Cancelar
               </Button>
               <Button type="submit" disabled={isPending || !selectedSymbol}>
-                {isPending ? 'Guardando...' : 'Anadir posicion'}
+                {isPending ? 'Guardando...' : 'Añadir posición'}
               </Button>
             </DialogFooter>
           </form>
@@ -473,11 +473,11 @@ export default function HoldingFormDialog({
 
         {/* ── EDIT MODE ──────────────────────────────────────────────────── */}
         {isEditing && editing && (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             {/* Read-only info */}
             <div className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-600">
               <p>
-                <span className="font-medium">Simbolo:</span> {editing.symbol}
+                <span className="font-medium">Símbolo:</span> {editing.symbol}
               </p>
               {editing.exchange && (
                 <p>

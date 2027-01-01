@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../middlewares/authenticate.js';
+import { flexDate } from '../../utils/validation.js';
 import {
   getUserDebts,
   getDebt,
@@ -13,16 +14,6 @@ import {
 } from './debt.service.js';
 
 // ---- Zod schemas -------------------------------------------------------------
-
-const flexDate = z.string().transform((s, ctx) => {
-  const normalised = /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T00:00:00.000Z` : s;
-  const d = new Date(normalised);
-  if (isNaN(d.getTime())) {
-    ctx.addIssue({ code: 'custom', message: 'Invalid date format' });
-    return z.NEVER;
-  }
-  return d;
-});
 
 const DebtTypeEnum = z.enum([
   'credit_card',

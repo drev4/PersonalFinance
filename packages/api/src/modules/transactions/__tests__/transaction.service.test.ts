@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import mongoose from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 // ---- Mock Redis --------------------------------------------------------------
 vi.mock('../../../config/redis.js', async () => {
@@ -15,8 +15,9 @@ vi.mock('../../../config/redis.js', async () => {
 
 // ---- Imports after mocks ----------------------------------------------------
 import { AccountModel } from '../../accounts/account.model.js';
-import { TransactionModel } from '../transaction.model.js';
+import { adjustBalance } from '../../accounts/account.service.js';
 import { CategoryRuleModel } from '../categoryRule.model.js';
+import { TransactionModel } from '../transaction.model.js';
 import {
   createTransaction,
   createTransfer,
@@ -24,6 +25,7 @@ import {
   deleteTransaction,
   getTransactions,
   bulkCreate,
+  getCashflow,
   applyCategoryRule,
   TransactionError,
 } from '../transaction.service.js';
@@ -744,5 +746,115 @@ describe('getTransactions() — filters', () => {
     const result = await getTransactions(FAKE_USER_ID, {});
     expect(result.data).toHaveLength(1);
     expect(result.data[0]!.description).toBe('My transaction');
+  });
+});
+
+// =============================================================================
+// Regressions — money must neither appear nor vanish
+// =============================================================================
+
+describe('transfers as a unit', () => {
+  const today = (): Date => new Date();
+
+  async function makeTransfer(exchangeRate?: number) {
+    const from = (await makeAccount(10_000)).id as string;
+    const to = (await makeAccount(0, exchangeRate !== undefined ? 'USD' : 'EUR')).id as string;
+    const legs = await createTransfer(FAKE_USER_ID, {
+      fromAccountId: from,
+      toAccountId: to,
+      amount: 2_000,
+      date: today(),
+      description: 'Savings',
+      exchangeRate,
+    });
+    return { from, to, legs };
+  }
+
+  it.each(['from', 'to'] as const)('deleting the %s leg reverts both accounts', async (leg) => {
+    const { from, to, legs } = await makeTransfer();
+
+    await deleteTransaction(FAKE_USER_ID, legs[leg]._id.toHexString());
+
+    expect(await freshBalance(from)).toBe(10_000);
+    expect(await freshBalance(to)).toBe(0);
+    expect(await TransactionModel.countDocuments({})).toBe(0);
+  });
+
+  it('editing the amount of one leg updates the other, applying the exchange rate', async () => {
+    const { from, to, legs } = await makeTransfer(1.5);
+    expect(await freshBalance(to)).toBe(3_000);
+
+    await updateTransaction(FAKE_USER_ID, legs.from._id.toHexString(), { amount: 4_000 });
+    expect(await freshBalance(from)).toBe(6_000);
+    expect(await freshBalance(to)).toBe(6_000);
+
+    await updateTransaction(FAKE_USER_ID, legs.to._id.toHexString(), { amount: 3_000 });
+    expect(await freshBalance(from)).toBe(8_000);
+    expect(await freshBalance(to)).toBe(3_000);
+  });
+
+  it('does not count as income in the cashflow', async () => {
+    await makeTransfer();
+    expect(await getCashflow(FAKE_USER_ID, 1)).toEqual([]);
+  });
+});
+
+describe('bulkCreate() — balances and ownership', () => {
+  const row = (
+    accountId: string,
+    type: 'income' | 'expense',
+    amount: number,
+    externalId?: string,
+  ) => ({
+    userId: FAKE_USER_ID,
+    accountId,
+    type,
+    amount,
+    currency: 'EUR',
+    date: new Date(),
+    description: 'Imported',
+    externalId,
+  });
+
+  it('applies the imported movements to the balance, skipping repeats in the batch', async () => {
+    const id = (await makeAccount(1_000)).id as string;
+    const result = await bulkCreate(FAKE_USER_ID, [
+      row(id, 'income', 500, 'x1'),
+      row(id, 'income', 500, 'x1'),
+      row(id, 'expense', 200, 'x2'),
+    ]);
+    expect(result).toEqual({ created: 2, duplicates: 1 });
+    expect(await freshBalance(id)).toBe(1_300);
+  });
+
+  it("rejects the whole batch when an account is not the user's", async () => {
+    const mine = (await makeAccount(0)).id as string;
+    const other = (await makeAccount(0, 'EUR', new mongoose.Types.ObjectId().toHexString()))
+      .id as string;
+    await expect(
+      bulkCreate(FAKE_USER_ID, [row(mine, 'income', 1), row(other, 'income', 1)]),
+    ).rejects.toMatchObject({ code: 'ACCOUNT_NOT_FOUND' });
+    expect(await TransactionModel.countDocuments({})).toBe(0);
+  });
+});
+
+describe('category rules with regex characters', () => {
+  it('treats keywords as literal text', async () => {
+    const categoryId = new mongoose.Types.ObjectId();
+    await CategoryRuleModel.create({ userId: FAKE_USER_ID, categoryId, keywords: ['c++'] });
+    expect(await applyCategoryRule('Curso C++ online', FAKE_USER_ID)).toBe(
+      categoryId.toHexString(),
+    );
+    expect(await applyCategoryRule('Otra cosa', FAKE_USER_ID)).toBeNull();
+  });
+});
+
+describe('balance adjustments', () => {
+  it.each([12_000, 7_000])('can be undone after setting the balance to %i', async (newBalance) => {
+    const id = (await makeAccount(10_000)).id as string;
+    const { transaction } = await adjustBalance(FAKE_USER_ID, id, newBalance);
+    expect(await freshBalance(id)).toBe(newBalance);
+    await deleteTransaction(FAKE_USER_ID, transaction._id.toHexString());
+    expect(await freshBalance(id)).toBe(10_000);
   });
 });

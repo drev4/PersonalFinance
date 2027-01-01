@@ -50,7 +50,7 @@ function NotificationList({ unreadOnly, onMarkAsRead }: NotificationListProps): 
           title={unreadOnly ? 'Sin notificaciones sin leer' : 'Sin notificaciones'}
           description={
             unreadOnly
-              ? 'Todas tus notificaciones han sido leidas.'
+              ? 'Todas tus notificaciones han sido leídas.'
               : 'No tienes notificaciones por el momento.'
           }
           className="border-none py-6"
@@ -88,7 +88,7 @@ export function NotificationPanel({ onClose }: NotificationPanelProps): React.Re
 
       {/* Panel */}
       <div
-        className="absolute right-0 top-full z-40 mt-2 w-[22rem] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl"
+        className="absolute right-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl"
         role="dialog"
         aria-label="Centro de notificaciones"
         aria-modal="false"
@@ -104,7 +104,7 @@ export function NotificationPanel({ onClose }: NotificationPanelProps): React.Re
             disabled={markAllAsRead.isPending}
             className="text-xs text-primary-600 hover:text-primary-700"
           >
-            {markAllAsRead.isPending ? 'Marcando...' : 'Marcar todas como leidas'}
+            {markAllAsRead.isPending ? 'Marcando...' : 'Marcar todas como leídas'}
           </Button>
         </div>
 
@@ -113,7 +113,7 @@ export function NotificationPanel({ onClose }: NotificationPanelProps): React.Re
           <div className="px-4">
             <TabsList className="py-1">
               <TabsTrigger value="all">Todas</TabsTrigger>
-              <TabsTrigger value="unread">No leidas</TabsTrigger>
+              <TabsTrigger value="unread">No leídas</TabsTrigger>
             </TabsList>
           </div>
 

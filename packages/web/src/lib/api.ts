@@ -1,30 +1,18 @@
 import axios, {
+  isAxiosError,
   type AxiosInstance,
   type InternalAxiosRequestConfig,
   type AxiosResponse,
   type AxiosError,
 } from 'axios';
 import { useAuthStore } from '../stores/authStore';
+import { getApiErrorCode, getApiErrorMessage } from './apiError';
+import { queryClient } from './queryClient';
 
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (value: string) => void;
-  reject: (reason: unknown) => void;
-}> = [];
-
-function processQueue(error: unknown, token: string | null): void {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else if (token) {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-}
+const BASE_URL = import.meta.env['VITE_API_URL'] ?? 'http://localhost:3001';
 
 export const apiClient: AxiosInstance = axios.create({
-  baseURL: import.meta.env['VITE_API_URL'] ?? 'http://localhost:3001',
+  baseURL: BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -35,69 +23,71 @@ export const apiClient: AxiosInstance = axios.create({
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig): InternalAxiosRequestConfig => {
     const token = useAuthStore.getState().accessToken;
-    if (token && config.headers) {
+    if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
     }
     return config;
   },
-  (error: unknown) => Promise.reject(error),
 );
+
+// Concurrent 401s share one refresh: refresh tokens are single-use, so a second
+// call with the same cookie would be treated as token theft.
+let pendingRefresh: Promise<string> | null = null;
+
+function refreshAccessToken(): Promise<string> {
+  pendingRefresh ??= axios
+    .post<{ data: { accessToken: string } }>(
+      `${BASE_URL}/auth/refresh`,
+      {},
+      {
+        withCredentials: true,
+      },
+    )
+    .then((response) => {
+      const token = response.data.data.accessToken;
+      useAuthStore.setState({ accessToken: token });
+      return token;
+    })
+    .finally(() => {
+      pendingRefresh = null;
+    });
+  return pendingRefresh;
+}
+
+function endSession(): void {
+  useAuthStore.getState().clearAuth(); // ProtectedRoute redirects to /login
+  queryClient.clear();
+}
+
+function rejectWithReadableMessage(error: AxiosError): Promise<never> {
+  error.message = getApiErrorMessage(error);
+  return Promise.reject(error);
+}
 
 // Response interceptor — handle 401 with token refresh
 apiClient.interceptors.response.use(
   (response: AxiosResponse): AxiosResponse => response,
   async (error: AxiosError): Promise<AxiosResponse> => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & {
-      _retry?: boolean;
-    };
+    const request = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
 
-    if (error.response?.status !== 401 || originalRequest._retry) {
-      return Promise.reject(error);
-    }
+    // A 401 can also mean wrong credentials rather than an expired session
+    const canRefresh =
+      error.response?.status === 401 &&
+      request !== undefined &&
+      !request._retry &&
+      !request.url?.startsWith('/auth/') &&
+      getApiErrorCode(error) !== 'INVALID_PASSWORD';
 
-    if (isRefreshing) {
-      return new Promise<string>((resolve, reject) => {
-        failedQueue.push({ resolve, reject });
-      })
-        .then((token) => {
-          if (originalRequest.headers) {
-            originalRequest.headers['Authorization'] = `Bearer ${token}`;
-          }
-          return apiClient(originalRequest);
-        })
-        .catch((err: unknown) => Promise.reject(err));
-    }
+    if (!canRefresh) return rejectWithReadableMessage(error);
 
-    originalRequest._retry = true;
-    isRefreshing = true;
-
+    request._retry = true;
     try {
-      const response = await axios.post<{ data: { accessToken: string } }>(
-        `${import.meta.env['VITE_API_URL'] ?? 'http://localhost:3001'}/auth/refresh`,
-        {},
-        { withCredentials: true },
-      );
-
-      const newToken = response.data.data.accessToken;
-      useAuthStore.getState().setAuth(
-        useAuthStore.getState().user!,
-        newToken,
-      );
-
-      processQueue(null, newToken);
-
-      if (originalRequest.headers) {
-        originalRequest.headers['Authorization'] = `Bearer ${newToken}`;
-      }
-
-      return apiClient(originalRequest);
+      await refreshAccessToken();
     } catch (refreshError: unknown) {
-      processQueue(refreshError, null);
-      useAuthStore.getState().clearAuth();
-      window.location.href = '/login';
-      return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
+      // Only the server can end the session; being offline must not log anyone out
+      if (isAxiosError(refreshError) && refreshError.response?.status === 401) endSession();
+      return rejectWithReadableMessage(error);
     }
+    return apiClient(request); // the request interceptor attaches the new token
   },
 );

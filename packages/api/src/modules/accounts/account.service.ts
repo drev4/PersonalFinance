@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
-import type { IAccount } from './account.model.js';
+import { invalidateNetWorthCache } from '../dashboard/dashboard.service.js';
 import type { ITransaction } from '../transactions/transaction.model.js';
+import { TransactionModel } from '../transactions/transaction.model.js';
+import type { IAccount } from './account.model.js';
 import {
   findByUser,
   findById,
@@ -13,8 +15,6 @@ import {
   type UpdateAccountDTO,
   type NetWorthSummary,
 } from './account.repository.js';
-import { TransactionModel } from '../transactions/transaction.model.js';
-import { invalidateNetWorthCache } from '../dashboard/dashboard.service.js';
 
 export class AccountError extends Error {
   constructor(
@@ -66,7 +66,7 @@ export async function getUserAccounts(userId: string): Promise<IAccount[]> {
       }
       return acc;
     });
-  } catch (err) {
+  } catch {
     // Fallback to raw accounts if enrichment fails
     return accounts;
   }
@@ -106,7 +106,9 @@ export async function getAccountById(userId: string, accountId: string): Promise
 }
 
 export async function createAccount(userId: string, dto: CreateAccountDTO): Promise<IAccount> {
-  return create({ ...dto, userId });
+  const account = await create({ ...dto, userId });
+  void invalidateNetWorthCache(userId);
+  return account;
 }
 
 export async function updateAccount(
@@ -123,9 +125,7 @@ export async function updateAccount(
   if (updated === null) {
     throw new AccountError('ACCOUNT_NOT_FOUND', 'Account not found', 404);
   }
-  if (dto.currentBalance !== undefined || dto.includedInNetWorth !== undefined) {
-    void invalidateNetWorthCache(userId);
-  }
+  void invalidateNetWorthCache(userId);
   return updated;
 }
 
@@ -148,9 +148,9 @@ export async function adjustBalance(
 
   try {
     await session.withTransaction(async () => {
-      await updateBalance(accountId, userId, newBalance);
+      await updateBalance(accountId, userId, newBalance, session);
 
-      const freshAccount = await findById(accountId, userId);
+      const freshAccount = await findById(accountId, userId, session);
       if (freshAccount === null) {
         throw new AccountError('ACCOUNT_NOT_FOUND', 'Account not found', 404);
       }
@@ -161,6 +161,7 @@ export async function adjustBalance(
         accountId: new mongoose.Types.ObjectId(accountId),
         type: 'adjustment',
         amount: Math.abs(diff),
+        direction: diff < 0 ? 'out' : 'in',
         currency: account.currency,
         date: new Date(),
         description: note ?? 'Balance adjustment',

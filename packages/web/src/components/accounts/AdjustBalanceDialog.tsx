@@ -20,7 +20,7 @@ import { Input } from '../ui/input';
 
 const adjustSchema = z.object({
   newBalance: z
-    .number({ error: 'Ingresa un numero valido' })
+    .number({ error: 'Ingresa un número válido' })
     .min(-999_999_999, 'Valor demasiado bajo'),
   note: z.string().optional(),
 });
@@ -83,7 +83,7 @@ export function AdjustBalanceDialog({
         </p>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-2">
+          <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-2">
             <FormField
               control={form.control}
               name="newBalance"

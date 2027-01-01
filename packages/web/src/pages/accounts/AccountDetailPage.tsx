@@ -14,6 +14,7 @@ import {
   formatCurrency,
   formatDate,
   getAccountTypeLabel,
+  isLiabilityType,
   getTransactionTypeColor,
 } from '../../lib/formatters';
 
@@ -67,7 +68,7 @@ export default function AccountDetailPage(): React.ReactElement {
   }
 
   const transactions = transactionsData?.data ?? [];
-  const isLiability = ['loan', 'mortgage', 'credit_card'].includes(account.type);
+  const isLiability = isLiabilityType(account.type);
 
   return (
     <div className="p-6">
@@ -130,7 +131,7 @@ export default function AccountDetailPage(): React.ReactElement {
         {/* Recent transactions */}
         <div className="rounded-xl border border-gray-200 bg-white">
           <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-            <h2 className="font-semibold text-gray-900">Ultimas transacciones</h2>
+            <h2 className="font-semibold text-gray-900">Últimas transacciones</h2>
             <Link
               to={`/transactions?accountId=${account._id}`}
               className="flex items-center gap-1 text-sm text-primary-600 hover:text-primary-700"
@@ -154,12 +155,12 @@ export default function AccountDetailPage(): React.ReactElement {
             </div>
           ) : transactions.length === 0 ? (
             <div className="px-6 py-12 text-center">
-              <p className="text-sm text-gray-500">Esta cuenta no tiene transacciones aun.</p>
+              <p className="text-sm text-gray-500">Esta cuenta no tiene transacciones aún.</p>
               <Link
                 to="/transactions"
                 className="mt-2 inline-block text-sm text-primary-600 hover:underline"
               >
-                Crear transaccion
+                Crear transacción
               </Link>
             </div>
           ) : (

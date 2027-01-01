@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import bcrypt from 'bcryptjs';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import { generateSync } from 'otplib';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 // ---- Mock Redis before importing any service --------------------------------
 // Vitest's vi.mock factory runs in a special CJS context; require() works here
@@ -24,6 +25,10 @@ vi.mock('../../../utils/email.js', () => ({
 }));
 
 // ---- Import after mocks ---------------------------------------------------
+import { getRedisClient } from '../../../config/redis.js';
+import { sendPasswordResetEmail, sendEmailVerification } from '../../../utils/email.js';
+import { verifyRefreshToken } from '../../../utils/jwt.js';
+import { UserModel } from '../../users/user.model.js';
 import {
   register,
   login,
@@ -32,13 +37,13 @@ import {
   forgotPassword,
   resetPassword,
   verifyEmail,
+  completeTwoFactorLogin,
+  setup2FA,
+  verify2FA,
+  revokeAllSessions,
   AuthError,
   type AuthResult,
 } from '../auth.service.js';
-import { getRedisClient } from '../../../config/redis.js';
-import { sendPasswordResetEmail, sendEmailVerification } from '../../../utils/email.js';
-import { UserModel } from '../../users/user.model.js';
-import { verifyRefreshToken } from '../../../utils/jwt.js';
 
 // ---- Test setup ------------------------------------------------------------
 
@@ -451,5 +456,79 @@ describe('verifyEmail()', () => {
     const error = await verifyEmail(capturedToken).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AuthError);
     expect((error as AuthError).code).toBe('INVALID_VERIFICATION_TOKEN');
+  });
+});
+
+// ============================================================================
+// Two-factor authentication
+// ============================================================================
+
+describe('two-factor authentication', () => {
+  const wrongCode = (secret: string): string =>
+    generateSync({ secret }) === '000000' ? '111111' : '000000';
+
+  async function enable2FA(): Promise<{ userId: string; secret: string }> {
+    const { user } = await registerUser();
+    const { secret } = await setup2FA(user.id);
+    await verify2FA(user.id, generateSync({ secret }));
+    return { userId: user.id, secret };
+  }
+
+  async function tempToken(): Promise<string> {
+    const result = await login(validRegisterDTO);
+    if (!('requiresTwoFactor' in result)) throw new Error('expected a 2FA challenge');
+    return result.tempToken;
+  }
+
+  it('does not enable 2FA with a wrong code', async () => {
+    const { user } = await registerUser();
+    const { secret } = await setup2FA(user.id);
+    for (const code of [wrongCode(secret), 'abcdef', '12']) {
+      await expect(verify2FA(user.id, code)).rejects.toMatchObject({ code: 'INVALID_TOTP' });
+    }
+    expect((await UserModel.findById(user.id).exec())?.twoFactorEnabled).toBe(false);
+  });
+
+  it('rejects wrong codes at login and accepts the right one', async () => {
+    const { secret } = await enable2FA();
+    const token = await tempToken();
+    await expect(completeTwoFactorLogin(token, wrongCode(secret))).rejects.toMatchObject({
+      code: 'INVALID_TOTP',
+    });
+    await expect(login({ ...validRegisterDTO, totpCode: wrongCode(secret) })).rejects.toMatchObject(
+      { code: 'INVALID_TOTP' },
+    );
+
+    const session = await completeTwoFactorLogin(token, generateSync({ secret }));
+    expect(session.accessToken).toBeTruthy();
+  });
+
+  it('stores the secret encrypted and still reads legacy plain-text ones', async () => {
+    const { userId, secret } = await enable2FA();
+    const stored = await UserModel.findById(userId).select('+twoFactorSecret').exec();
+    expect(stored?.twoFactorSecret).not.toContain(secret);
+
+    await UserModel.updateOne({ _id: userId }, { $set: { twoFactorSecret: secret } });
+    const session = await completeTwoFactorLogin(await tempToken(), generateSync({ secret }));
+    expect(session.accessToken).toBeTruthy();
+  });
+
+  it('refuses to replace the secret while 2FA is active', async () => {
+    const { userId } = await enable2FA();
+    await expect(setup2FA(userId)).rejects.toMatchObject({ code: 'TWO_FACTOR_ALREADY_ENABLED' });
+  });
+});
+
+describe('revokeAllSessions()', () => {
+  it('invalidates every refresh token of that user only', async () => {
+    const a = await registerUser();
+    const a2 = (await login(validRegisterDTO)) as AuthResult;
+    const b = await registerUser({ email: 'other@example.com' });
+
+    await revokeAllSessions(a.user.id);
+
+    await expect(refreshTokens(a.refreshToken)).rejects.toThrow(AuthError);
+    await expect(refreshTokens(a2.refreshToken)).rejects.toThrow(AuthError);
+    await expect(refreshTokens(b.refreshToken)).resolves.toBeTruthy();
   });
 });

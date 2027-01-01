@@ -16,7 +16,7 @@ export async function getIntegrationStatus(
 }
 
 export async function connectBinance(apiKey: string, apiSecret: string): Promise<void> {
-  await apiClient.post('/integrations/binance/connect', { apiKey, apiSecret });
+  await apiClient.post('/integrations/binance', { apiKey, apiSecret });
 }
 
 export async function triggerSync(provider: IntegrationProvider): Promise<{ jobId: string }> {

@@ -1,7 +1,11 @@
 import env from '../config/env.js';
 
 const FROM_ADDRESS = 'noreply@finanzas-app.com';
-const APP_BASE_URL = process.env['APP_BASE_URL'] ?? 'http://localhost:3000';
+const DEV_FRONTEND_URL = 'http://localhost:5173';
+
+function appBaseUrl(): string {
+  return (env.APP_BASE_URL ?? env.FRONTEND_URL ?? DEV_FRONTEND_URL).replace(/\/$/, '');
+}
 
 async function sendEmail(to: string, subject: string, html: string): Promise<void> {
   if (env.NODE_ENV === 'test' || env.NODE_ENV === 'development') {
@@ -12,7 +16,7 @@ async function sendEmail(to: string, subject: string, html: string): Promise<voi
 
   // Dynamic import to avoid loading Resend in test/dev if not needed
   const { Resend } = await import('resend');
-  const resend = new Resend(process.env['RESEND_API_KEY'] ?? '');
+  const resend = new Resend(env.RESEND_API_KEY ?? '');
 
   const { error } = await resend.emails.send({
     from: FROM_ADDRESS,
@@ -26,11 +30,8 @@ async function sendEmail(to: string, subject: string, html: string): Promise<voi
   }
 }
 
-export async function sendPasswordResetEmail(
-  to: string,
-  resetToken: string,
-): Promise<void> {
-  const resetUrl = `${APP_BASE_URL}/reset-password?token=${resetToken}`;
+export async function sendPasswordResetEmail(to: string, resetToken: string): Promise<void> {
+  const resetUrl = `${appBaseUrl()}/reset-password?token=${resetToken}`;
 
   const html = `
     <h2>Restablecer contraseña</h2>
@@ -45,11 +46,8 @@ export async function sendPasswordResetEmail(
   await sendEmail(to, 'Restablecer contraseña - Finanzas App', html);
 }
 
-export async function sendEmailVerification(
-  to: string,
-  verificationToken: string,
-): Promise<void> {
-  const verifyUrl = `${APP_BASE_URL}/verify-email?token=${verificationToken}`;
+export async function sendEmailVerification(to: string, verificationToken: string): Promise<void> {
+  const verifyUrl = `${appBaseUrl()}/verify-email?token=${verificationToken}`;
 
   const html = `
     <h2>Verifica tu correo electrónico</h2>
@@ -99,11 +97,13 @@ export async function sendBudgetAlert(
       </tr>
     </table>
     <p style="margin-top:16px;">
-      ${isExceeded
-        ? '<span style="color:#c62828;font-weight:bold;">Has superado tu presupuesto para esta categoría.</span>'
-        : 'Revisa tus gastos para mantenerte dentro del presupuesto.'}
+      ${
+        isExceeded
+          ? '<span style="color:#c62828;font-weight:bold;">Has superado tu presupuesto para esta categoría.</span>'
+          : 'Revisa tus gastos para mantenerte dentro del presupuesto.'
+      }
     </p>
-    <a href="${APP_BASE_URL}/budgets" style="background:#1e3a5f;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;margin-top:12px;">
+    <a href="${appBaseUrl()}/budgets" style="background:#1e3a5f;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;margin-top:12px;">
       Ver presupuestos
     </a>
   `;
@@ -162,7 +162,7 @@ export async function sendGoalReachedEmail(
       <strong>${data.goalName}</strong> de <strong>${data.targetAmount}</strong>.
     </p>
     <p>Sigue así para conseguir tus próximos objetivos.</p>
-    <a href="${APP_BASE_URL}/goals" style="background:#2e7d32;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;margin-top:12px;">
+    <a href="${appBaseUrl()}/goals" style="background:#2e7d32;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;margin-top:12px;">
       Ver mis metas
     </a>
   `;
@@ -188,7 +188,7 @@ export async function sendSyncErrorEmail(
       ${data.errorMessage}
     </p>
     <p>Por favor, revisa la configuración de tu integración.</p>
-    <a href="${APP_BASE_URL}/integrations" style="background:#1e3a5f;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;margin-top:12px;">
+    <a href="${appBaseUrl()}/integrations" style="background:#1e3a5f;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;margin-top:12px;">
       Ver integraciones
     </a>
   `;

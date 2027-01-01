@@ -1,10 +1,10 @@
+import { createWorker } from 'tesseract.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('tesseract.js', () => ({
   createWorker: vi.fn(),
 }));
 
-import { createWorker } from 'tesseract.js';
 import { parseReceiptText, scanReceipt } from '../receipt.service.js';
 
 const mockWorker = {
@@ -86,13 +86,16 @@ describe('parseReceiptText', () => {
   });
 });
 
+// Only the JPEG magic bytes matter: the OCR worker is mocked
+const JPEG_BASE64 = '/9j/4AAQ';
+
 describe('scanReceipt', () => {
   it('returns parsed fields from OCR text', async () => {
     mockWorker.recognize.mockResolvedValue({
       data: { text: 'Mercadona\n12/05/2026\nTotal 15.50' },
     });
 
-    const result = await scanReceipt('aGVsbG8=');
+    const result = await scanReceipt(JPEG_BASE64);
     expect(result.amount).toBe(1550);
     expect(result.date).toBe('2026-05-12');
     expect(result.merchant).toBe('Mercadona');
@@ -103,8 +106,14 @@ describe('scanReceipt', () => {
   it('returns empty object when Tesseract throws', async () => {
     mockWorker.recognize.mockRejectedValue(new Error('OCR failed'));
 
-    const result = await scanReceipt('aGVsbG8=');
+    const result = await scanReceipt(JPEG_BASE64);
     expect(result).toEqual({});
     expect(mockWorker.terminate).toHaveBeenCalled();
+  });
+});
+
+describe('scanReceipt()', () => {
+  it('rejects payloads that are not an image before starting the OCR worker', async () => {
+    await expect(scanReceipt('A'.repeat(200))).rejects.toMatchObject({ code: 'INVALID_IMAGE' });
   });
 });

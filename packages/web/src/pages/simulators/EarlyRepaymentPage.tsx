@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Download, Save, TrendingDown } from 'lucide-react';
+import { Save, TrendingDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
@@ -14,7 +14,6 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { z } from 'zod';
-import { downloadSimulationPdf } from '../../api/simulators.api';
 import SaveSimulationDialog from '../../components/simulators/SaveSimulationDialog';
 import SimulatorLayout from '../../components/simulators/SimulatorLayout';
 import { Button } from '../../components/ui/button';
@@ -33,10 +32,10 @@ import type { EarlyRepaymentResult } from '../../types/api';
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
 const schema = z.object({
-  remainingPrincipal: z.coerce.number().positive('Debe ser un valor positivo'),
-  currentRate: z.coerce.number().min(0.1, 'Min 0.1%').max(30, 'Max 30%'),
-  remainingMonths: z.coerce.number().int().min(1, 'Min 1 mes').max(480),
-  extraPayment: z.coerce.number().positive('Debe ser un valor positivo'),
+  remainingPrincipal: z.coerce.number<number>().positive('Debe ser un valor positivo'),
+  currentRate: z.coerce.number<number>().min(0.1, 'Mínimo 0,1 %').max(30, 'Máximo 30 %'),
+  remainingMonths: z.coerce.number<number>().int().min(1, 'Mínimo 1 mes').max(480),
+  extraPayment: z.coerce.number<number>().positive('Debe ser un valor positivo'),
   strategy: z.enum(['reduce_quota', 'reduce_term']),
 });
 
@@ -92,20 +91,6 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
     },
   ];
 
-  async function handleDownloadPdf(): Promise<void> {
-    try {
-      const blob = await downloadSimulationPdf('preview');
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'amortizacion-anticipada.pdf';
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      // needs saved ID
-    }
-  }
-
   return (
     <div className="flex flex-col gap-5">
       {/* Savings highlight box */}
@@ -125,7 +110,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
               {savings.months > 0 && (
                 <div>
                   <p className="text-3xl font-bold text-green-700">{savings.months} meses</p>
-                  <p className="text-xs text-green-600">menos de prestamo</p>
+                  <p className="text-xs text-green-600">menos de préstamo</p>
                 </div>
               )}
             </div>
@@ -137,7 +122,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
       <div className="grid grid-cols-2 gap-4">
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
-            Situacion actual
+            Situación actual
           </p>
           <div className="space-y-3">
             <div>
@@ -215,15 +200,14 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
         </ResponsiveContainer>
       </div>
 
-      <div className="flex gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => setSaveOpen(true)} variant="outline" className="gap-2">
           <Save className="h-4 w-4" aria-hidden="true" />
-          Guardar simulacion
+          Guardar simulación
         </Button>
-        <Button onClick={handleDownloadPdf} variant="outline" className="gap-2">
-          <Download className="h-4 w-4" aria-hidden="true" />
-          Descargar PDF
-        </Button>
+        <p className="text-xs text-gray-500">
+          Al guardarla podrás descargar el PDF desde Simulaciones guardadas.
+        </p>
       </div>
 
       <SaveSimulationDialog
@@ -273,7 +257,7 @@ export default function EarlyRepaymentPage(): React.ReactElement {
 
   const formNode = (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
         <FormField
           control={form.control}
           name="remainingPrincipal"
@@ -293,7 +277,7 @@ export default function EarlyRepaymentPage(): React.ReactElement {
           name="currentRate"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Tipo de interes actual (%)</FormLabel>
+              <FormLabel>Tipo de interés actual (%)</FormLabel>
               <FormControl>
                 <Input type="number" min="0.1" max="30" step="0.05" placeholder="3.50" {...field} />
               </FormControl>
@@ -332,7 +316,7 @@ export default function EarlyRepaymentPage(): React.ReactElement {
 
         <fieldset className="space-y-2 rounded-lg border border-gray-200 p-3">
           <legend className="px-1 text-sm font-medium text-gray-700">
-            Estrategia de amortizacion
+            Estrategia de amortización
           </legend>
           <label className="flex cursor-pointer items-center gap-2">
             <input
@@ -375,8 +359,8 @@ export default function EarlyRepaymentPage(): React.ReactElement {
 
   return (
     <SimulatorLayout
-      title="Simulador de amortizacion anticipada"
-      description="Calcula el ahorro en intereses y tiempo al realizar un pago extra en tu prestamo."
+      title="Simulador de amortización anticipada"
+      description="Calcula el ahorro en intereses y tiempo al realizar un pago extra en tu préstamo."
       form={formNode}
       results={resultsNode}
       isLoading={mutation.isPending}

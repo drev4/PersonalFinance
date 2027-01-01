@@ -23,24 +23,24 @@ const TYPE_CONFIG: Record<
   }
 > = {
   mortgage: { label: 'Hipoteca', variant: 'default', route: '/simulators/mortgage' },
-  loan: { label: 'Prestamo', variant: 'warning', route: '/simulators/loan' },
-  investment: { label: 'Inversion', variant: 'success', route: '/simulators/investment' },
+  loan: { label: 'Préstamo', variant: 'warning', route: '/simulators/loan' },
+  investment: { label: 'Inversión', variant: 'success', route: '/simulators/investment' },
   'early-repayment': {
-    label: 'Amortizacion',
+    label: 'Amortización',
     variant: 'outline',
     route: '/simulators/early-repayment',
   },
-  retirement: { label: 'Jubilacion', variant: 'destructive', route: '/simulators/retirement' },
+  retirement: { label: 'Jubilación', variant: 'destructive', route: '/simulators/retirement' },
 };
 
 const TAB_TYPES = ['all', 'mortgage', 'loan', 'investment', 'early-repayment', 'retirement'];
 const TAB_LABELS: Record<string, string> = {
   all: 'Todas',
   mortgage: 'Hipoteca',
-  loan: 'Prestamo',
-  investment: 'Inversion',
-  'early-repayment': 'Amortizacion',
-  retirement: 'Jubilacion',
+  loan: 'Préstamo',
+  investment: 'Inversión',
+  'early-repayment': 'Amortización',
+  retirement: 'Jubilación',
 };
 
 // ─── Components ───────────────────────────────────────────────────────────────
@@ -51,7 +51,7 @@ function EmptyState(): React.ReactElement {
       <BookMarked className="mx-auto mb-3 h-10 w-10 text-gray-300" aria-hidden="true" />
       <p className="text-sm font-medium text-gray-500">No hay simulaciones guardadas</p>
       <p className="mt-1 text-xs text-gray-400">
-        Abre un simulador y guarda tu calculo para verlo aqui.
+        Abre un simulador y guarda tu cálculo para verlo aquí.
       </p>
       <Link to="/simulators" className="mt-4">
         <Button variant="outline" size="sm">
@@ -216,7 +216,7 @@ export default function SavedSimulationsPage(): React.ReactElement {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Simulaciones guardadas</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Accede a tus calculos guardados, abrelos o descarga el PDF.
+            Accede a tus cálculos guardados, abrelos o descarga el PDF.
           </p>
         </div>
         <Link to="/simulators">

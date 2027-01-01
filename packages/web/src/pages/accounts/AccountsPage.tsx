@@ -10,6 +10,17 @@ import { Skeleton } from '../../components/ui/skeleton';
 import { TopBar } from '../../components/ui/TopBar';
 import { useAccounts, useNetWorth } from '../../hooks/useAccounts';
 import { formatCurrency } from '../../lib/formatters';
+import type { NetWorthBreakdown } from '../../types/api';
+
+const BREAKDOWN_LABELS: Record<keyof NetWorthBreakdown, string> = {
+  cash: 'Efectivo y bancos',
+  investments: 'Inversiones',
+  realEstate: 'Inmuebles',
+  vehicles: 'Vehículos',
+  debts: 'Deudas',
+};
+
+const BREAKDOWN_KEYS = Object.keys(BREAKDOWN_LABELS) as Array<keyof NetWorthBreakdown>;
 
 function AccountsSkeleton(): React.ReactElement {
   return (
@@ -118,16 +129,14 @@ export default function AccountsPage(): React.ReactElement {
                 {/* Breakdown by category */}
                 {netWorth && (
                   <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {Object.entries(breakdown)
-                      .filter(([, total]) => total !== 0)
-                      .map(([category, total]) => (
-                        <div key={category} className="rounded-md bg-gray-50 px-3 py-2">
-                          <p className="text-xs text-gray-500 capitalize">{category}</p>
-                          <p className="text-sm font-semibold text-gray-700">
-                            {formatCurrency(total, baseCurrency)}
-                          </p>
-                        </div>
-                      ))}
+                    {BREAKDOWN_KEYS.filter((key) => breakdown[key] !== 0).map((key) => (
+                      <div key={key} className="rounded-md bg-gray-50 px-3 py-2">
+                        <p className="text-xs text-gray-500">{BREAKDOWN_LABELS[key]}</p>
+                        <p className="text-sm font-semibold text-gray-700">
+                          {formatCurrency(breakdown[key], baseCurrency)}
+                        </p>
+                      </div>
+                    ))}
                   </div>
                 )}
               </CardContent>
@@ -140,7 +149,7 @@ export default function AccountsPage(): React.ReactElement {
           ) : activeAccounts.length === 0 ? (
             <EmptyState
               icon={<Wallet className="h-8 w-8" aria-hidden="true" />}
-              title="No tienes cuentas todavia"
+              title="No tienes cuentas todavía"
               description="Crea tu primera cuenta para empezar a registrar tus finanzas personales."
               action={{ label: 'Crear primera cuenta', onClick: () => setCreateOpen(true) }}
             />

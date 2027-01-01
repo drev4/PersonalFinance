@@ -12,7 +12,7 @@ import PriceAlertDialog from './PriceAlertDialog';
 
 const ASSET_TYPE_LABELS: Record<AssetType, string> = {
   crypto: 'Cripto',
-  stock: 'Accion',
+  stock: 'Acción',
   etf: 'ETF',
   bond: 'Bono',
 };

@@ -215,7 +215,6 @@ describe('calculateInvestment() — scenarios', () => {
   });
 
   it('conservative uses annualReturn - 2%', () => {
-    const base = calculateInvestment(BASE_INPUTS, false);
     const conservative = calculateInvestment(
       { ...BASE_INPUTS, annualReturn: BASE_INPUTS.annualReturn - 2 },
       false,

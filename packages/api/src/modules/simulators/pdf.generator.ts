@@ -1,10 +1,10 @@
 import PDFDocument from 'pdfkit';
-import type { ISimulation } from './simulation.model.js';
-import type { MortgageResult, AmortizationRow } from './calculators/mortgage.calculator.js';
-import type { LoanResult } from './calculators/loan.calculator.js';
-import type { InvestmentResult, YearlyProjection } from './calculators/investment.calculator.js';
-import type { RetirementResult } from './calculators/retirement.calculator.js';
 import type { EarlyRepaymentResult } from './calculators/earlyRepayment.calculator.js';
+import type { InvestmentResult, YearlyProjection } from './calculators/investment.calculator.js';
+import type { LoanResult } from './calculators/loan.calculator.js';
+import type { MortgageResult, AmortizationRow } from './calculators/mortgage.calculator.js';
+import type { RetirementResult } from './calculators/retirement.calculator.js';
+import type { ISimulation } from './simulation.model.js';
 
 // ---- Formatting helpers -----------------------------------------------------
 

@@ -29,7 +29,7 @@ const PRESET_ICONS = [
   { value: 'Home', label: 'Casa', Icon: Home },
   { value: 'Car', label: 'Coche', Icon: Car },
   { value: 'Plane', label: 'Viaje', Icon: Plane },
-  { value: 'GraduationCap', label: 'Educacion', Icon: GraduationCap },
+  { value: 'GraduationCap', label: 'Educación', Icon: GraduationCap },
   { value: 'Heart', label: 'Salud', Icon: Heart },
   { value: 'Star', label: 'Especial', Icon: Star },
   { value: 'ShoppingBag', label: 'Compras', Icon: ShoppingBag },
@@ -39,10 +39,10 @@ const goalFormSchema = z
   .object({
     name: z.string().min(1, 'El nombre es obligatorio').max(100),
     targetAmount: z
-      .number({ error: 'Introduce un importe valido' })
+      .number({ error: 'Introduce un importe válido' })
       .positive('El objetivo debe ser mayor que 0'),
     currentAmount: z
-      .number({ error: 'Introduce un importe valido' })
+      .number({ error: 'Introduce un importe válido' })
       .min(0, 'El importe ahorrado no puede ser negativo'),
     deadline: z.string().optional(),
     color: z.string().optional(),
@@ -128,7 +128,7 @@ export function GoalFormDialog({
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
             {/* Name */}
             <FormField
               control={form.control}
@@ -203,7 +203,7 @@ export function GoalFormDialog({
               name="deadline"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Fecha limite (opcional)</FormLabel>
+                  <FormLabel>Fecha límite (opcional)</FormLabel>
                   <FormControl>
                     <Input type="date" {...field} />
                   </FormControl>

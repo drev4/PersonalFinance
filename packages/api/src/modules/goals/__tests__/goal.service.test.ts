@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 // ---- Mock Redis --------------------------------------------------------------
 vi.mock('../../../config/redis.js', async () => {
@@ -15,6 +15,7 @@ vi.mock('../../../config/redis.js', async () => {
 
 // ---- Imports after mocks -----------------------------------------------------
 import { GoalModel } from '../goal.model.js';
+import type { IGoal } from '../goal.model.js';
 import {
   getUserGoals,
   createGoal,
@@ -24,7 +25,6 @@ import {
   calculateMonthlySuggestion,
   GoalError,
 } from '../goal.service.js';
-import type { IGoal } from '../goal.model.js';
 
 // ---- Test setup --------------------------------------------------------------
 

@@ -35,7 +35,7 @@ const TYPE_OPTIONS: { value: DebtType; label: string }[] = [
 const debtFormSchema = z.object({
   name: z.string().min(1, 'El nombre es obligatorio').max(100),
   type: z.enum(['credit_card', 'personal_loan', 'mortgage', 'student_loan', 'car_loan', 'other']),
-  currency: z.string().min(3).max(3).toUpperCase().default('EUR'),
+  currency: z.string().length(3).toUpperCase(),
   originalAmount: z
     .number({ error: 'Introduce un importe válido' })
     .positive('El importe original debe ser mayor que 0'),
@@ -133,7 +133,7 @@ export function DebtFormDialog({
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
             {/* Name */}
             <FormField
               control={form.control}

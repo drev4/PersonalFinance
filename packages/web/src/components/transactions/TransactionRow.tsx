@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCategories } from '../../hooks/useCategories';
 import { useDeleteTransaction } from '../../hooks/useTransactions';
-import { formatCurrency, formatDate, getTransactionTypeColor } from '../../lib/formatters';
+import {
+  formatCurrency,
+  formatDate,
+  getSignedAmount,
+  getTransactionTypeColor,
+  getTransactionTypeLabel,
+} from '../../lib/formatters';
 import { cn } from '../../lib/utils';
 import type { Transaction } from '../../types/api';
 import { Badge } from '../ui/badge';
@@ -33,7 +39,7 @@ export function TransactionRow({
   const account = accounts?.find((a) => a._id === transaction.accountId);
   const category = categories?.find((c) => c._id === transaction.categoryId);
 
-  const amountSign = transaction.type === 'expense' ? '-' : '+';
+  const signedAmount = getSignedAmount(transaction);
   const amountColor = getTransactionTypeColor(transaction.type);
 
   function handleDelete(): void {
@@ -74,7 +80,7 @@ export function TransactionRow({
         </TableCell>
 
         {/* Category */}
-        <TableCell>
+        <TableCell className="hidden sm:table-cell">
           {category ? (
             <Badge
               className="text-xs font-medium"
@@ -87,20 +93,24 @@ export function TransactionRow({
               {category.name}
             </Badge>
           ) : (
-            <span className="text-xs text-gray-400">Sin categoria</span>
+            <span className="text-xs text-gray-400">
+              {transaction.type === 'transfer' || transaction.transferToAccountId
+                ? getTransactionTypeLabel(transaction)
+                : 'Sin categoría'}
+            </span>
           )}
         </TableCell>
 
         {/* Account */}
-        <TableCell className="text-gray-600">
+        <TableCell className="hidden text-gray-600 sm:table-cell">
           {account?.name ?? <span className="text-gray-400">—</span>}
         </TableCell>
 
         {/* Amount */}
         <TableCell className="text-right">
           <span className={cn('text-sm font-semibold', amountColor)}>
-            {amountSign}
-            {formatCurrency(transaction.amount, transaction.currency)}
+            {signedAmount > 0 && '+'}
+            {formatCurrency(signedAmount, transaction.currency)}
           </span>
         </TableCell>
 
@@ -109,9 +119,12 @@ export function TransactionRow({
           <div className="relative inline-block">
             <button
               type="button"
-              onClick={() => setMenuOpen((v) => !v)}
+              onClick={(e) => {
+                e.stopPropagation(); // do not select the row
+                setMenuOpen((v) => !v);
+              }}
               className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-              aria-label="Mas opciones"
+              aria-label="Más opciones"
               aria-expanded={menuOpen}
               aria-haspopup="true"
             >
@@ -175,8 +188,8 @@ export function TransactionRow({
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         onConfirm={handleDelete}
-        title="Eliminar transaccion"
-        description={`Esta accion eliminara la transaccion "${transaction.description}" de forma permanente. No se puede deshacer.`}
+        title="Eliminar transacción"
+        description={`Esta acción eliminará la transacción "${transaction.description}" de forma permanente. No se puede deshacer.`}
         isLoading={deleteTransaction.isPending}
       />
     </>

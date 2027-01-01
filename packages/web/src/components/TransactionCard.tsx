@@ -16,10 +16,9 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({ transaction })
         <h3 className="font-semibold text-gray-900">{transaction.description}</h3>
         <p className="text-sm text-gray-500">{formatDate(transaction.date)}</p>
       </div>
-      <div
-        className={`text-lg font-bold ${isExpense ? 'text-red-600' : 'text-green-600'}`}
-      >
-        {sign}{formatted}
+      <div className={`text-lg font-bold ${isExpense ? 'text-red-600' : 'text-green-600'}`}>
+        {sign}
+        {formatted}
       </div>
     </div>
   );

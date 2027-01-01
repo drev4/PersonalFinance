@@ -6,7 +6,7 @@
   "main": "src/server.ts",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc || true",
+    "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.config.ts",
@@ -18,7 +18,7 @@
     "@fastify/helmet": "^11.0.0",
     "@fastify/rate-limit": "^9.0.0",
     "@finanzas/shared": "workspace:*",
-    "axios": "^1.6.0",
+    "axios": "^1.23.0",
     "bcryptjs": "^2.4.3",
     "bullmq": "^5.0.0",
     "csv-parse": "^5.5.0",
@@ -28,7 +28,7 @@
     "fastify-plugin": "^5.1.0",
     "ioredis": "^5.3.2",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^8.0.0",
+    "mongoose": "^8.24.15",
     "node-cron": "^3.0.3",
     "otplib": "^13.4.0",
     "pdfkit": "^0.15.0",
@@ -37,7 +37,7 @@
     "resend": "^2.0.0",
     "tesseract.js": "^7.0.0",
     "uuid": "^9.0.0",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

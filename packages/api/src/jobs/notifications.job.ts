@@ -2,9 +2,9 @@ import cron from 'node-cron';
 import { pino } from 'pino';
 import { BudgetModel } from '../modules/budgets/budget.model.js';
 import { checkBudgetAlerts } from '../modules/budgets/budget.service.js';
+import { checkAndFireAlerts } from '../modules/holdings/priceAlert.service.js';
 import { NotificationModel } from '../modules/notifications/notification.model.js';
 import { createNotification } from '../modules/notifications/notification.service.js';
-import { checkAndFireAlerts } from '../modules/holdings/priceAlert.service.js';
 
 const logger = pino({ name: 'job.notifications' });
 

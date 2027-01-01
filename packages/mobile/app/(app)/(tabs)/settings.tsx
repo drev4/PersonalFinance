@@ -29,7 +29,6 @@ import {
 import { useAuthStore } from '@/stores/authStore';
 import { useConfigStore } from '@/stores/configStore';
 import { useTheme } from '@/theme/useTheme';
-import { updateClientBaseURL } from '@/api/client';
 import {
   LogOut,
   Server,
@@ -648,7 +647,6 @@ export default function SettingsScreen() {
 
   const handleSaveUrl = async () => {
     await setApiUrl(tempUrl);
-    updateClientBaseURL(tempUrl);
   };
 
   const initials = displayName
@@ -796,8 +794,8 @@ export default function SettingsScreen() {
                           binance.status === 'active'
                             ? colors.income
                             : binance.status === 'error'
-                            ? colors.expense
-                            : colors.textTertiary,
+                              ? colors.expense
+                              : colors.textTertiary,
                       },
                     ]}
                   />
@@ -805,8 +803,8 @@ export default function SettingsScreen() {
                     {binance.status === 'active'
                       ? 'Conectado'
                       : binance.status === 'error'
-                      ? 'Error'
-                      : 'Sincronizando'}
+                        ? 'Error'
+                        : 'Sincronizando'}
                   </Text>
                 </View>
                 {binance.error ? (

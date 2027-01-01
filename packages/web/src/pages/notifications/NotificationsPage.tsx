@@ -63,8 +63,8 @@ function NotificationTabContent({ unreadOnly }: NotificationTabContentProps): Re
         title={unreadOnly ? 'Sin notificaciones sin leer' : 'Sin notificaciones'}
         description={
           unreadOnly
-            ? 'Todas tus notificaciones han sido leidas. Bien hecho.'
-            : 'No tienes ninguna notificacion todavia.'
+            ? 'Todas tus notificaciones han sido leídas. Bien hecho.'
+            : 'No tienes ninguna notificación todavía.'
         }
         className="mt-2"
       />
@@ -96,7 +96,7 @@ function NotificationTabContent({ unreadOnly }: NotificationTabContentProps): Re
             Anterior
           </Button>
           <span className="text-sm text-gray-500">
-            Pagina {page} de {totalPages}
+            Página {page} de {totalPages}
           </span>
           <Button
             variant="outline"
@@ -146,7 +146,7 @@ export default function NotificationsPage(): React.ReactElement {
             className="gap-1.5"
           >
             <CheckCheck className="h-4 w-4" aria-hidden="true" />
-            {markAllAsRead.isPending ? 'Marcando...' : 'Marcar todo leido'}
+            {markAllAsRead.isPending ? 'Marcando...' : 'Marcar todo leído'}
           </Button>
           <Button
             variant="outline"
@@ -156,7 +156,7 @@ export default function NotificationsPage(): React.ReactElement {
             className="gap-1.5 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
-            {deleteRead.isPending ? 'Eliminando...' : 'Eliminar leidas'}
+            {deleteRead.isPending ? 'Eliminando...' : 'Eliminar leídas'}
           </Button>
         </div>
       </div>
@@ -165,7 +165,7 @@ export default function NotificationsPage(): React.ReactElement {
       <Tabs defaultValue="all">
         <TabsList className="mb-4">
           <TabsTrigger value="all">Todas</TabsTrigger>
-          <TabsTrigger value="unread">No leidas</TabsTrigger>
+          <TabsTrigger value="unread">No leídas</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all">

@@ -17,32 +17,32 @@ const SIMULATOR_CARDS: SimulatorCard[] = [
   {
     title: 'Hipoteca',
     description:
-      'Calcula la cuota mensual, total de intereses y tabla de amortizacion de tu hipoteca. Soporta hipoteca mixta.',
+      'Calcula la cuota mensual, total de intereses y tabla de amortización de tu hipoteca. Soporta hipoteca mixta.',
     icon: <Home className="h-6 w-6" aria-hidden="true" />,
     to: '/simulators/mortgage',
     color: 'text-blue-600',
     bgColor: 'bg-blue-50',
   },
   {
-    title: 'Prestamo personal',
+    title: 'Préstamo personal',
     description:
-      'Simula cualquier prestamo personal. Calcula TIN, TAE y el impacto de comisiones de apertura.',
+      'Simula cualquier préstamo personal. Calcula TIN, TAE y el impacto de comisiones de apertura.',
     icon: <CreditCard className="h-6 w-6" aria-hidden="true" />,
     to: '/simulators/loan',
     color: 'text-violet-600',
     bgColor: 'bg-violet-50',
   },
   {
-    title: 'Inversion / Interes compuesto',
+    title: 'Inversión / Interés compuesto',
     description:
-      'Proyecta el crecimiento de tus inversiones con aportaciones periodicas, escenarios y ajuste por inflacion.',
+      'Proyecta el crecimiento de tus inversiones con aportaciones periódicas, escenarios y ajuste por inflación.',
     icon: <TrendingUp className="h-6 w-6" aria-hidden="true" />,
     to: '/simulators/investment',
     color: 'text-emerald-600',
     bgColor: 'bg-emerald-50',
   },
   {
-    title: 'Amortizacion anticipada',
+    title: 'Amortización anticipada',
     description:
       'Descubre cuanto ahorras haciendo un pago extra: reduce la cuota o acorta el plazo.',
     icon: <Zap className="h-6 w-6" aria-hidden="true" />,
@@ -51,7 +51,7 @@ const SIMULATOR_CARDS: SimulatorCard[] = [
     bgColor: 'bg-amber-50',
   },
   {
-    title: 'Planificacion de jubilacion',
+    title: 'Planificación de jubilación',
     description:
       'Calcula cuanto necesitas ahorrar cada mes para alcanzar la renta mensual que quieres al jubilarte.',
     icon: <Sunset className="h-6 w-6" aria-hidden="true" />,
@@ -119,11 +119,11 @@ export default function SimulatorsPage(): React.ReactElement {
               <BookMarked className="h-5 w-5 text-gray-400" aria-hidden="true" />
               <div>
                 <p className="text-sm font-medium text-gray-900">
-                  Tienes {saved?.length} simulacion{(saved?.length ?? 0) !== 1 ? 'es' : ''} guardada
+                  Tienes {saved?.length} simulación{(saved?.length ?? 0) !== 1 ? 'es' : ''} guardada
                   {(saved?.length ?? 0) !== 1 ? 's' : ''}
                 </p>
                 <p className="text-xs text-gray-500">
-                  Accede a ellas para retomar tus calculos o descargar PDF.
+                  Accede a ellas para retomar tus cálculos o descargar PDF.
                 </p>
               </div>
             </div>

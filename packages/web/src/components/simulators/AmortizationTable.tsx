@@ -90,7 +90,7 @@ export default function AmortizationTable({
                 Intereses
               </th>
               <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-green-600">
-                Amortizacion
+                Amortización
               </th>
               <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">
                 Cap. Pendiente
@@ -120,7 +120,7 @@ export default function AmortizationTable({
       {!expanded && totalPages > 1 && (
         <div className="flex items-center justify-between border-t border-gray-100 px-4 py-2">
           <span className="text-xs text-gray-400">
-            Pagina {page + 1} de {totalPages}
+            Página {page + 1} de {totalPages}
           </span>
           <div className="flex items-center gap-1">
             <button
@@ -128,7 +128,7 @@ export default function AmortizationTable({
               onClick={() => setPage((p) => Math.max(0, p - 1))}
               disabled={page === 0}
               className="rounded p-1 text-gray-400 hover:bg-gray-100 disabled:opacity-40"
-              aria-label="Pagina anterior"
+              aria-label="Página anterior"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -137,7 +137,7 @@ export default function AmortizationTable({
               onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
               disabled={page === totalPages - 1}
               className="rounded p-1 text-gray-400 hover:bg-gray-100 disabled:opacity-40"
-              aria-label="Pagina siguiente"
+              aria-label="Página siguiente"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>

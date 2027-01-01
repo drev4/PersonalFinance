@@ -1,10 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertTriangle, Download, Save } from 'lucide-react';
+import { AlertTriangle, Save } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { downloadSimulationPdf } from '../../api/simulators.api';
 import AmortizationTable from '../../components/simulators/AmortizationTable';
 import ResultsCard from '../../components/simulators/ResultsCard';
 import SaveSimulationDialog from '../../components/simulators/SaveSimulationDialog';
@@ -26,11 +25,11 @@ import type { LoanResult } from '../../types/api';
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
 const schema = z.object({
-  principal: z.coerce.number().positive('Debe ser un valor positivo'),
-  annualRate: z.coerce.number().min(0.1, 'Min 0.1%').max(50, 'Max 50%'),
-  months: z.coerce.number().int().min(6, 'Min 6 meses').max(120, 'Max 120 meses'),
+  principal: z.coerce.number<number>().positive('Debe ser un valor positivo'),
+  annualRate: z.coerce.number<number>().min(0.1, 'Mínimo 0,1 %').max(50, 'Máximo 50 %'),
+  months: z.coerce.number<number>().int().min(6, 'Mínimo 6 meses').max(120, 'Máximo 120 meses'),
   includeOpeningFee: z.boolean(),
-  openingFee: z.coerce.number().min(0).optional(),
+  openingFee: z.coerce.number<number>().min(0).optional(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -65,23 +64,9 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
     { label: 'Cuota mensual', value: fmt(result.monthlyPayment), color: 'text-primary-700' },
     { label: 'Total a pagar', value: fmt(result.totalPayment) },
     { label: 'Total intereses', value: fmt(result.totalInterest), color: 'text-red-600' },
-    { label: 'TIN', value: `${result.tin.toFixed(2)}%`, description: 'Tipo de Interes Nominal' },
+    { label: 'TIN', value: `${result.tin.toFixed(2)}%`, description: 'Tipo de Interés Nominal' },
     { label: 'TAE', value: `${result.tae.toFixed(2)}%`, description: 'Tasa Anual Equivalente' },
   ];
-
-  async function handleDownloadPdf(): Promise<void> {
-    try {
-      const blob = await downloadSimulationPdf('preview');
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'prestamo.pdf';
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      // PDF requires saved simulation
-    }
-  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -91,7 +76,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
         <Alert variant="destructive" className="flex items-start gap-2">
           <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
           <AlertDescription>
-            La TAE incluye comisiones adicionales significativas. El coste real del prestamo es
+            La TAE incluye comisiones adicionales significativas. El coste real del préstamo es
             notablemente superior al TIN.
           </AlertDescription>
         </Alert>
@@ -99,15 +84,14 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
 
       <AmortizationTable schedule={result.schedule} />
 
-      <div className="flex gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => setSaveOpen(true)} variant="outline" className="gap-2">
           <Save className="h-4 w-4" aria-hidden="true" />
-          Guardar simulacion
+          Guardar simulación
         </Button>
-        <Button onClick={handleDownloadPdf} variant="outline" className="gap-2">
-          <Download className="h-4 w-4" aria-hidden="true" />
-          Descargar PDF
-        </Button>
+        <p className="text-xs text-gray-500">
+          Al guardarla podrás descargar el PDF desde Simulaciones guardadas.
+        </p>
       </div>
 
       <SaveSimulationDialog
@@ -163,13 +147,13 @@ export default function LoanPage(): React.ReactElement {
 
   const formNode = (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
         <FormField
           control={form.control}
           name="principal"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Importe del prestamo (€)</FormLabel>
+              <FormLabel>Importe del préstamo (€)</FormLabel>
               <FormControl>
                 <Input type="number" min="1" step="100" placeholder="10000" {...field} />
               </FormControl>
@@ -183,7 +167,7 @@ export default function LoanPage(): React.ReactElement {
           name="annualRate"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>TIN — Tipo de interes anual (%)</FormLabel>
+              <FormLabel>TIN — Tipo de interés anual (%)</FormLabel>
               <FormControl>
                 <Input type="number" min="0.1" max="50" step="0.1" placeholder="8.00" {...field} />
               </FormControl>
@@ -217,7 +201,7 @@ export default function LoanPage(): React.ReactElement {
             htmlFor="includeOpeningFee"
             className="cursor-pointer text-sm font-medium text-gray-700"
           >
-            Incluir comision de apertura
+            Incluir comisión de apertura
           </label>
         </div>
 
@@ -227,7 +211,7 @@ export default function LoanPage(): React.ReactElement {
             name="openingFee"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Comision de apertura (€)</FormLabel>
+                <FormLabel>Comisión de apertura (€)</FormLabel>
                 <FormControl>
                   <Input type="number" min="0" step="1" placeholder="150" {...field} />
                 </FormControl>
@@ -258,8 +242,8 @@ export default function LoanPage(): React.ReactElement {
 
   return (
     <SimulatorLayout
-      title="Simulador de prestamo personal"
-      description="Calcula cuota, TIN, TAE y tabla de amortizacion de tu prestamo."
+      title="Simulador de préstamo personal"
+      description="Calcula cuota, TIN, TAE y tabla de amortización de tu préstamo."
       form={formNode}
       results={resultsNode}
       isLoading={mutation.isPending}

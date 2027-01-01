@@ -66,7 +66,7 @@ function TabsList({ children, className, ...props }: TabsListProps): React.React
   return (
     <div
       role="tablist"
-      className={cn('flex items-center gap-1 border-b border-gray-200', className)}
+      className={cn('flex items-center gap-1 overflow-x-auto border-b border-gray-200', className)}
       {...props}
     >
       {children}

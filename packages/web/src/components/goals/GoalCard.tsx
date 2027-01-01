@@ -117,7 +117,7 @@ export function GoalCard({ goal }: GoalCardProps): React.ReactElement {
     if (days <= 0) {
       deadlineInfo = { label: 'Vencida', urgent: true };
     } else if (months < 1) {
-      deadlineInfo = { label: `${days} dias restantes`, urgent: true };
+      deadlineInfo = { label: `${days} días restantes`, urgent: true };
     } else {
       deadlineInfo = {
         label: `Vence: ${formatDate(goal.deadline)}`,
@@ -148,7 +148,7 @@ export function GoalCard({ goal }: GoalCardProps): React.ReactElement {
               size="sm"
               className="h-8 w-8 p-0 text-gray-400 hover:text-gray-600"
               onClick={() => setMenuOpen((v) => !v)}
-              aria-label="Mas opciones"
+              aria-label="Más opciones"
               aria-expanded={menuOpen}
             >
               <MoreVertical className="h-4 w-4" aria-hidden="true" />

@@ -15,9 +15,9 @@ import { Input } from '../ui/input';
 import { Select } from '../ui/select';
 
 const budgetItemSchema = z.object({
-  categoryId: z.string().min(1, 'Selecciona una categoria'),
+  categoryId: z.string().min(1, 'Selecciona una categoría'),
   amount: z
-    .number({ error: 'Introduce un importe valido' })
+    .number({ error: 'Introduce un importe válido' })
     .positive('El importe debe ser mayor que 0'),
 });
 
@@ -26,7 +26,7 @@ const budgetFormSchema = z.object({
   period: z.enum(['monthly', 'yearly']),
   startDate: z.string().min(1, 'La fecha de inicio es obligatoria'),
   rollover: z.boolean(),
-  items: z.array(budgetItemSchema).min(1, 'Añade al menos una categoria al presupuesto'),
+  items: z.array(budgetItemSchema).min(1, 'Añade al menos una categoría al presupuesto'),
 });
 
 type BudgetFormValues = z.infer<typeof budgetFormSchema>;
@@ -121,7 +121,7 @@ export function BudgetFormDialog({
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
             {/* Name */}
             <FormField
               control={form.control}
@@ -199,7 +199,7 @@ export function BudgetFormDialog({
             <div>
               <div className="mb-3 flex items-center justify-between">
                 <span className="text-sm font-medium text-gray-700">
-                  Categorias del presupuesto
+                  Categorías del presupuesto
                 </span>
                 <Button
                   type="button"
@@ -209,7 +209,7 @@ export function BudgetFormDialog({
                   className="gap-1.5"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Anadir categoria
+                  Añadir categoría
                 </Button>
               </div>
 
@@ -232,10 +232,10 @@ export function BudgetFormDialog({
                       name={`items.${index}.categoryId`}
                       render={({ field: f }) => (
                         <FormItem className="flex-1">
-                          {index === 0 && <FormLabel>Categoria</FormLabel>}
+                          {index === 0 && <FormLabel>Categoría</FormLabel>}
                           <FormControl>
                             <Select {...f}>
-                              <option value="">Selecciona categoria...</option>
+                              <option value="">Selecciona categoría...</option>
                               {expenseCategories.map((cat) => (
                                 <option key={cat._id} value={cat._id}>
                                   {cat.name}
@@ -277,7 +277,7 @@ export function BudgetFormDialog({
                         onClick={() => remove(index)}
                         disabled={fields.length === 1}
                         className="text-red-500 hover:bg-red-50 hover:text-red-700 px-2"
-                        aria-label="Eliminar categoria"
+                        aria-label="Eliminar categoría"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </Button>

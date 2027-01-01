@@ -1,3 +1,5 @@
+import { invalidateNetWorthCache } from '../dashboard/dashboard.service.js';
+import type { IDebt } from './debt.model.js';
 import {
   findByUser,
   findById,
@@ -7,8 +9,6 @@ import {
   type CreateDebtDTO,
   type UpdateDebtDTO,
 } from './debt.repository.js';
-import { invalidateNetWorthCache } from '../dashboard/dashboard.service.js';
-import type { IDebt } from './debt.model.js';
 
 // ---- Error class -------------------------------------------------------------
 

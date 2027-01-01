@@ -30,13 +30,13 @@ const resetPasswordSchema = z
   .object({
     newPassword: z
       .string()
-      .min(1, 'La contrasena es requerida')
-      .min(8, 'La contrasena debe tener al menos 8 caracteres')
-      .regex(/\d/, 'La contrasena debe contener al menos un numero'),
-    confirmPassword: z.string().min(1, 'Confirma tu contrasena'),
+      .min(1, 'La contraseña es requerida')
+      .min(8, 'La contraseña debe tener al menos 8 caracteres')
+      .regex(/\d/, 'La contraseña debe contener al menos un número'),
+    confirmPassword: z.string().min(1, 'Confirma tu contraseña'),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
-    message: 'Las contrasenas no coinciden',
+    message: 'Las contraseñas no coinciden',
     path: ['confirmPassword'],
   });
 
@@ -67,7 +67,7 @@ export default function ResetPasswordPage(): React.ReactElement {
         onSuccess: () => {
           setTimeout(() => {
             void navigate('/login', {
-              state: { message: 'Contrasena restablecida exitosamente. Inicia sesion.' },
+              state: { message: 'Contraseña restablecida exitosamente. Inicia sesión.' },
             });
           }, 2000);
         },
@@ -82,9 +82,9 @@ export default function ResetPasswordPage(): React.ReactElement {
           <Card>
             <CardContent className="pt-6 text-center">
               <AlertCircle className="mx-auto mb-4 h-16 w-16 text-red-500" aria-hidden="true" />
-              <h2 className="mb-2 text-xl font-semibold text-gray-900">Enlace invalido</h2>
+              <h2 className="mb-2 text-xl font-semibold text-gray-900">Enlace inválido</h2>
               <p className="mb-6 text-gray-600">
-                El enlace de restablecimiento es invalido o ha expirado.
+                El enlace de restablecimiento es inválido o ha expirado.
               </p>
               <Link to="/forgot-password">
                 <Button className="w-full">Solicitar nuevo enlace</Button>
@@ -100,7 +100,7 @@ export default function ResetPasswordPage(): React.ReactElement {
     resetPasswordMutation.error instanceof Error
       ? resetPasswordMutation.error.message
       : resetPasswordMutation.isError
-        ? 'El enlace es invalido o ha expirado. Solicita uno nuevo.'
+        ? 'El enlace es inválido o ha expirado. Solicita uno nuevo.'
         : null;
 
   return (
@@ -116,9 +116,9 @@ export default function ResetPasswordPage(): React.ReactElement {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">Nueva contrasena</CardTitle>
+            <CardTitle className="text-xl">Nueva contraseña</CardTitle>
             <CardDescription>
-              Ingresa tu nueva contrasena para restablecer el acceso a tu cuenta.
+              Ingresa tu nueva contraseña para restablecer el acceso a tu cuenta.
             </CardDescription>
           </CardHeader>
 
@@ -127,7 +127,7 @@ export default function ResetPasswordPage(): React.ReactElement {
               <div className="text-center">
                 <CheckCircle className="mx-auto mb-4 h-16 w-16 text-green-500" aria-hidden="true" />
                 <p className="text-gray-700">
-                  Contrasena restablecida exitosamente. Seras redirigido al inicio de sesion.
+                  Contraseña restablecida exitosamente. Serás redirigido al inicio de sesión.
                 </p>
               </div>
             ) : (
@@ -155,7 +155,7 @@ export default function ResetPasswordPage(): React.ReactElement {
                       name="newPassword"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Nueva contrasena</FormLabel>
+                          <FormLabel>Nueva contraseña</FormLabel>
                           <div className="relative">
                             <FormControl>
                               <Input
@@ -170,7 +170,7 @@ export default function ResetPasswordPage(): React.ReactElement {
                             <button
                               type="button"
                               aria-label={
-                                showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'
+                                showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
                               }
                               onClick={() => setShowPassword((prev) => !prev)}
                               className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
@@ -192,7 +192,7 @@ export default function ResetPasswordPage(): React.ReactElement {
                       name="confirmPassword"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Confirmar contrasena</FormLabel>
+                          <FormLabel>Confirmar contraseña</FormLabel>
                           <div className="relative">
                             <FormControl>
                               <Input
@@ -208,8 +208,8 @@ export default function ResetPasswordPage(): React.ReactElement {
                               type="button"
                               aria-label={
                                 showConfirmPassword
-                                  ? 'Ocultar confirmacion'
-                                  : 'Mostrar confirmacion'
+                                  ? 'Ocultar confirmación'
+                                  : 'Mostrar confirmación'
                               }
                               onClick={() => setShowConfirmPassword((prev) => !prev)}
                               className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
@@ -237,7 +237,7 @@ export default function ResetPasswordPage(): React.ReactElement {
                           Restableciendo...
                         </>
                       ) : (
-                        'Restablecer contrasena'
+                        'Restablecer contraseña'
                       )}
                     </Button>
                   </form>
@@ -251,7 +251,7 @@ export default function ResetPasswordPage(): React.ReactElement {
               to="/login"
               className="text-sm text-primary-600 hover:text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
             >
-              Volver al inicio de sesion
+              Volver al inicio de sesión
             </Link>
           </CardFooter>
         </Card>

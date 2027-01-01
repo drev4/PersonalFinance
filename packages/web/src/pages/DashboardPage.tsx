@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRight, PiggyBank } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -20,9 +20,25 @@ import {
 } from '../hooks/useDashboard';
 import { useGoals } from '../hooks/useGoals';
 import { useTransactions } from '../hooks/useTransactions';
-import { formatDate } from '../lib/formatters';
+import {
+  formatDate,
+  getAccountTypeLabel,
+  getSignedAmount,
+  isLiabilityType,
+} from '../lib/formatters';
+import { getIcon } from '../lib/icons';
 import { useAuthStore } from '../stores/authStore';
-import type { CashflowMonth } from '../types/api';
+import type { Account, CashflowMonth } from '../types/api';
+
+function getNetBalance(account: Account): number {
+  return isLiabilityType(account.type) ? -Math.abs(account.currentBalance) : account.currentBalance;
+}
+
+function getGreeting(hour = new Date().getHours()): string {
+  if (hour >= 6 && hour < 13) return 'Buenos días';
+  if (hour >= 13 && hour < 21) return 'Buenas tardes';
+  return 'Buenas noches';
+}
 
 // ─── Mini bar chart ───────────────────────────────────────────────────────────
 
@@ -115,20 +131,22 @@ export default function DashboardPage(): React.ReactElement {
   const todaySubtitle = format(new Date(), "EEEE, d 'de' MMMM", { locale: es });
   const capitalised = todaySubtitle.charAt(0).toUpperCase() + todaySubtitle.slice(1);
 
-  const { data: netWorth } = useNetWorthSummary();
-  const { data: cashflow = [] } = useDashboardCashflow(6);
-  const { data: txData } = useTransactions({ page: 1, limit: 6 });
-  const { data: accounts = [] } = useAccounts();
+  const netWorthQuery = useNetWorthSummary();
+  const cashflowQuery = useDashboardCashflow(6);
+  const txQuery = useTransactions({ page: 1, limit: 6 });
+  const mainQueries = [netWorthQuery, cashflowQuery, txQuery];
+  const hasFailed = mainQueries.some((query) => query.isError);
+  const { data: accounts } = useAccounts();
   const { data: goals = [] } = useGoals();
   const { data: upcoming = [] } = useUpcomingRecurring(30);
   const { data: categories = [] } = useCategories();
 
-  const transactions = txData?.data ?? [];
-  const isLoadingTx = !txData;
+  const cashflow = cashflowQuery.data ?? [];
+  const transactions = txQuery.data?.data ?? [];
 
   const lastCashflow = cashflow[cashflow.length - 1];
   const monthlyDelta = lastCashflow ? lastCashflow.income - lastCashflow.expenses : 0;
-  const activeAccounts = accounts.filter((a) => a.isActive);
+  const activeAccounts = (accounts ?? []).filter((a) => a.isActive);
   const activeGoals = goals.filter((g) => g.isActive && !g.isCompleted).slice(0, 3);
 
   return (
@@ -137,7 +155,7 @@ export default function DashboardPage(): React.ReactElement {
       style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
     >
       <TopBar
-        title={`Buenos días, ${firstName}`}
+        title={`${getGreeting()}, ${firstName}`}
         subtitle={capitalised}
         action={
           <button
@@ -162,7 +180,23 @@ export default function DashboardPage(): React.ReactElement {
         }
       />
 
-      <div style={{ padding: '28px 40px 60px', overflow: 'auto', flex: 1 }}>
+      {hasFailed && (
+        <div
+          role="alert"
+          className="mx-4 mt-4 flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-sm sm:mx-8"
+          style={{ color: 'var(--negative)', borderColor: 'var(--negative)' }}
+        >
+          No se pudieron cargar todos los datos.
+          <button
+            className="shrink-0 font-medium underline"
+            onClick={() => mainQueries.forEach((query) => query.isError && void query.refetch())}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      <div className="flex-1 px-4 pb-16 pt-7 sm:px-10">
         <div className="web-grid-21">
           {/* ── Left column ── */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -178,7 +212,7 @@ export default function DashboardPage(): React.ReactElement {
               <div style={{ fontSize: 13, color: 'rgba(245,245,245,0.55)', marginBottom: 8 }}>
                 Saldo total
               </div>
-              <Amount value={netWorth?.total ?? 0} size={56} color="#F5F5F5" />
+              <Amount value={netWorthQuery.data?.total} size={56} color="#F5F5F5" />
               <div
                 style={{
                   display: 'flex',
@@ -190,16 +224,20 @@ export default function DashboardPage(): React.ReactElement {
                 }}
               >
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <Pill
-                    color={monthlyDelta >= 0 ? 'rgba(196,255,61,0.15)' : 'rgba(255,107,107,0.15)'}
-                    fg={monthlyDelta >= 0 ? 'var(--accent)' : 'var(--negative)'}
-                  >
-                    {monthlyDelta >= 0 ? '+' : ''}
-                    {(monthlyDelta / 100).toFixed(0)} € este mes
-                  </Pill>
-                  <Pill color="rgba(255,255,255,0.08)" fg="rgba(245,245,245,0.7)">
-                    {activeAccounts.length} {activeAccounts.length === 1 ? 'cuenta' : 'cuentas'}
-                  </Pill>
+                  {lastCashflow && (
+                    <Pill
+                      color={monthlyDelta >= 0 ? 'rgba(196,255,61,0.15)' : 'rgba(255,107,107,0.15)'}
+                      fg={monthlyDelta >= 0 ? 'var(--accent)' : 'var(--negative)'}
+                    >
+                      {monthlyDelta >= 0 ? '+' : ''}
+                      {(monthlyDelta / 100).toFixed(0)} € este mes
+                    </Pill>
+                  )}
+                  {accounts && (
+                    <Pill color="rgba(255,255,255,0.08)" fg="rgba(245,245,245,0.7)">
+                      {activeAccounts.length} {activeAccounts.length === 1 ? 'cuenta' : 'cuentas'}
+                    </Pill>
+                  )}
                 </div>
                 <MiniBarChart cashflow={cashflow} />
               </div>
@@ -208,11 +246,11 @@ export default function DashboardPage(): React.ReactElement {
             {/* 2. KPI strip */}
             <div className="web-grid-3" style={{ gap: 12 }}>
               {[
-                { label: 'Ingresos · mes', value: lastCashflow?.income ?? 0, accent: true },
-                { label: 'Gastos · mes', value: lastCashflow?.expenses ?? 0, accent: false },
+                { label: 'Ingresos · mes', value: lastCashflow?.income, accent: true },
+                { label: 'Gastos · mes', value: lastCashflow?.expenses, accent: false },
                 {
                   label: 'Ahorrado',
-                  value: lastCashflow?.net ?? 0,
+                  value: lastCashflow?.net,
                   accent: (lastCashflow?.net ?? 0) > 0,
                 },
               ].map((kpi) => (
@@ -278,7 +316,7 @@ export default function DashboardPage(): React.ReactElement {
                   overflow: 'hidden',
                 }}
               >
-                {isLoadingTx ? (
+                {!txQuery.data && !txQuery.isError ? (
                   <TxSkeleton />
                 ) : transactions.length === 0 ? (
                   <div
@@ -289,7 +327,7 @@ export default function DashboardPage(): React.ReactElement {
                       fontSize: 13,
                     }}
                   >
-                    Sin movimientos recientes
+                    {txQuery.isError ? 'No disponibles' : 'Sin movimientos recientes'}
                   </div>
                 ) : (
                   <>
@@ -370,7 +408,7 @@ export default function DashboardPage(): React.ReactElement {
                             {formatDate(tx.date)}
                           </span>
                           <Amount
-                            value={tx.amount}
+                            value={getSignedAmount(tx)}
                             size={14}
                             sign
                             color={isIncome ? 'var(--accent)' : 'var(--text)'}
@@ -405,18 +443,18 @@ export default function DashboardPage(): React.ReactElement {
                         fontSize: 12,
                         color: 'var(--text-3)',
                         marginBottom: 4,
-                        textTransform: 'capitalize',
                       }}
                     >
-                      {account.type}
+                      {getAccountTypeLabel(account.type)}
                     </div>
                     <div style={{ fontSize: 14, marginBottom: 6, color: 'var(--text)' }}>
                       {account.name}
                     </div>
                     <Amount
-                      value={account.currentBalance}
+                      value={getNetBalance(account)}
                       size={20}
-                      color={account.currentBalance < 0 ? 'var(--negative)' : 'var(--text)'}
+                      sign={getNetBalance(account) < 0}
+                      color={getNetBalance(account) < 0 ? 'var(--negative)' : 'var(--text)'}
                     />
                   </div>
                 ))}
@@ -436,6 +474,7 @@ export default function DashboardPage(): React.ReactElement {
                 </SectionLabel>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {activeGoals.map((goal) => {
+                    const GoalIcon = getIcon(goal.icon, PiggyBank);
                     const pct =
                       goal.targetAmount > 0
                         ? Math.min(1, goal.currentAmount / goal.targetAmount)
@@ -472,7 +511,7 @@ export default function DashboardPage(): React.ReactElement {
                                 flexShrink: 0,
                               }}
                             >
-                              {goal.icon}
+                              <GoalIcon size={16} color={goal.color} aria-hidden="true" />
                             </span>
                           )}
                           <span

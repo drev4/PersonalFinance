@@ -1,46 +1,4 @@
-import {
-  Tag,
-  Plus,
-  Trash2,
-  Pencil,
-  ChevronRight,
-  AlertCircle,
-  ShoppingCart,
-  Car,
-  Home,
-  Heart,
-  Gamepad2,
-  Shirt,
-  UtensilsCrossed,
-  BookOpen,
-  Plane,
-  Smartphone,
-  MoreHorizontal,
-  Briefcase,
-  Code,
-  TrendingUp,
-  Building,
-  Wallet,
-  Coffee,
-  Music,
-  Gift,
-  Zap,
-  Globe,
-  Baby,
-  Dumbbell,
-  Stethoscope,
-  GraduationCap,
-  ShoppingBag,
-  Fuel,
-  PiggyBank,
-  Utensils,
-  Wrench,
-  Bus,
-  DollarSign,
-  CreditCard,
-  Receipt,
-  type LucideIcon,
-} from 'lucide-react';
+import { Tag, Plus, Trash2, Pencil, ChevronRight, AlertCircle } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import type React from 'react';
 import { Badge } from '../../components/ui/badge';
@@ -63,50 +21,8 @@ import {
   useUpdateCategory,
   useDeleteCategory,
 } from '../../hooks/useCategories';
+import { getIcon, ICON_MAP, ICON_NAMES } from '../../lib/icons';
 import type { Category, CreateCategoryDTO } from '../../types/api';
-
-// ─── Icon registry ────────────────────────────────────────────────────────────
-
-const ICON_MAP: Record<string, LucideIcon> = {
-  ShoppingCart,
-  Car,
-  Home,
-  Heart,
-  Gamepad2,
-  Shirt,
-  UtensilsCrossed,
-  BookOpen,
-  Plane,
-  Smartphone,
-  MoreHorizontal,
-  Briefcase,
-  Code,
-  TrendingUp,
-  Building,
-  Wallet,
-  Coffee,
-  Music,
-  Gift,
-  Zap,
-  Globe,
-  Baby,
-  Dumbbell,
-  Stethoscope,
-  GraduationCap,
-  ShoppingBag,
-  Fuel,
-  PiggyBank,
-  Utensils,
-  Wrench,
-  Bus,
-  DollarSign,
-  CreditCard,
-  Receipt,
-  Plus,
-  Tag,
-};
-
-const ICON_NAMES = Object.keys(ICON_MAP);
 
 function CategoryIcon({
   name,
@@ -117,10 +33,10 @@ function CategoryIcon({
   color: string;
   size?: number;
 }): React.ReactElement {
-  const Icon = ICON_MAP[name] ?? Tag;
+  const Icon = getIcon(name, Tag);
   return (
     <div
-      className="flex items-center justify-center rounded-lg"
+      className="flex shrink-0 items-center justify-center rounded-lg"
       style={{
         width: size + 16,
         height: size + 16,
@@ -455,10 +371,7 @@ function DeleteDialog({ open, category, onClose }: DeleteDialogProps): React.Rea
     deleteMutation.mutate(category._id, {
       onSuccess: onClose,
       onError: (err: Error) => {
-        const msg = err.message.includes('transaction')
-          ? 'No se puede eliminar: tiene transacciones asociadas.'
-          : 'No se pudo eliminar la categoría.';
-        setApiError(msg);
+        setApiError(err.message);
       },
     });
   }

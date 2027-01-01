@@ -20,7 +20,7 @@ import type React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useArchiveAccount } from '../../hooks/useAccounts';
 import { useCurrencyConverter } from '../../hooks/useCurrency';
-import { formatCurrency, getAccountTypeLabel } from '../../lib/formatters';
+import { formatCurrency, getAccountTypeLabel, isLiabilityType } from '../../lib/formatters';
 import type { Account } from '../../types/api';
 import { Badge } from '../ui/badge';
 import { Card } from '../ui/card';
@@ -86,7 +86,7 @@ export function AccountCard({ account }: AccountCardProps): React.ReactElement {
   const [adjustOpen, setAdjustOpen] = useState(false);
 
   const iconName = ICON_BY_TYPE[account.type] ?? 'Wallet';
-  const isLiability = ['loan', 'mortgage', 'credit_card'].includes(account.type);
+  const isLiability = isLiabilityType(account.type);
 
   const showConversion = account.currency.toUpperCase() !== baseCurrency.toUpperCase();
 
@@ -103,7 +103,7 @@ export function AccountCard({ account }: AccountCardProps): React.ReactElement {
   function handleArchive(e: React.MouseEvent): void {
     e.stopPropagation();
     setMenuOpen(false);
-    if (confirm(`Archivar "${account.name}"? Seguira visible pero no activa.`)) {
+    if (confirm(`Archivar "${account.name}"? Seguirá visible pero no activa.`)) {
       archiveAccount.mutate(account._id);
     }
   }
@@ -141,7 +141,7 @@ export function AccountCard({ account }: AccountCardProps): React.ReactElement {
                 setMenuOpen((v) => !v);
               }}
               className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-              aria-label="Mas opciones"
+              aria-label="Más opciones"
               aria-expanded={menuOpen}
               aria-haspopup="true"
             >

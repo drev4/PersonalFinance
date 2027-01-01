@@ -138,8 +138,8 @@ export default function NetWorthChart(): React.ReactElement {
             role="status"
           >
             <TrendingUp className="mb-3 h-10 w-10 text-gray-300" aria-hidden="true" />
-            <p className="text-sm font-medium text-gray-500">Aun no hay historial.</p>
-            <p className="mt-1 text-xs text-gray-400">El grafico se actualizara manana.</p>
+            <p className="text-sm font-medium text-gray-500">Aún no hay historial.</p>
+            <p className="mt-1 text-xs text-gray-400">El gráfico se actualizará mañana.</p>
           </div>
         )}
 

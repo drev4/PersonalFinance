@@ -1,17 +1,17 @@
 import mongoose from 'mongoose';
 import { pino } from 'pino';
+import { getRedisClient } from '../../config/redis.js';
+import { syncQueue } from '../../jobs/syncQueue.js';
+import { encrypt, decrypt } from '../../utils/crypto.js';
+import { AccountModel } from '../accounts/account.model.js';
+import { AuditLogModel } from '../audit/auditLog.model.js';
+import { HoldingModel } from '../holdings/holding.model.js';
+import { TransactionModel } from '../transactions/transaction.model.js';
 import { BinanceClient, BinanceApiError } from './binance/binance.client.js';
 import {
   IntegrationCredentialsModel,
   type IIntegrationCredentials,
 } from './integrationCredentials.model.js';
-import { AccountModel } from '../accounts/account.model.js';
-import { HoldingModel } from '../holdings/holding.model.js';
-import { TransactionModel } from '../transactions/transaction.model.js';
-import { AuditLogModel } from '../audit/auditLog.model.js';
-import { encrypt, decrypt } from '../../utils/crypto.js';
-import { getRedisClient } from '../../config/redis.js';
-import { syncQueue } from '../../jobs/syncQueue.js';
 
 const logger = pino({ name: 'integration.service' });
 

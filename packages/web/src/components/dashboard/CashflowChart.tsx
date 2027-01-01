@@ -170,7 +170,7 @@ export default function CashflowChart(): React.ReactElement {
       <CardContent>
         {/* Loading */}
         {isLoading && (
-          <Skeleton className="h-[300px] w-full" aria-label="Cargando grafico de flujo de caja" />
+          <Skeleton className="h-[300px] w-full" aria-label="Cargando gráfico de flujo de caja" />
         )}
 
         {/* Empty */}

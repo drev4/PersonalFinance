@@ -1,15 +1,15 @@
-import { parse } from 'csv-parse/sync';
 import axios from 'axios';
-import { pino } from 'pino';
+import { parse } from 'csv-parse/sync';
 import mongoose from 'mongoose';
+import { pino } from 'pino';
+import { getRates, convertWithRates, type ExchangeRates } from '../../services/currency.service.js';
 import { AccountModel } from '../accounts/account.model.js';
+import { HoldingModel, type IHolding, type AssetType } from './holding.model.js';
 import * as holdingRepository from './holding.repository.js';
 import type { CreateHoldingDTO, UpdateHoldingDTO } from './holding.repository.js';
-import { HoldingModel, type IHolding, type AssetType } from './holding.model.js';
 import { HoldingIncomeModel, type IHoldingIncome, type IncomeType } from './holdingIncome.model.js';
 import { getLatestQuotes, searchCrypto } from './integrations/coinmarketcap.client.js';
 import { getQuote, searchSymbol } from './integrations/finnhub.client.js';
-import { getRates, convertWithRates, type ExchangeRates } from '../../services/currency.service.js';
 
 const logger = pino({ name: 'holding.service' });
 
@@ -127,44 +127,6 @@ async function validateAccountOwnership(userId: string, accountId: string): Prom
       'Account not found or does not belong to this user',
       404,
     );
-  }
-}
-
-/** Fetches the current price (in cents) for a crypto symbol via CMC. */
-async function fetchCryptoPrice(symbol: string): Promise<number | undefined> {
-  const normalised = symbol.toUpperCase();
-  try {
-    const quotes = await getLatestQuotes([normalised]);
-    const quote = quotes[normalised];
-    if (quote !== undefined) {
-      // CMC returns USD price as decimal — convert to cents
-      return Math.round(quote.price * 100);
-    }
-
-    // Fallback to CoinGecko public API if no CMC key or symbol not in top results
-    const searchRes = await axios.get<{
-      coins: Array<{ id: string; symbol: string }>;
-    }>('https://api.coingecko.com/api/v3/search', {
-      params: { query: normalised },
-    });
-
-    const coin = searchRes.data.coins.find((c) => c.symbol.toUpperCase() === normalised);
-    if (!coin) return undefined;
-
-    const priceRes = await axios.get<{
-      [key: string]: { eur: number; usd: number };
-    }>('https://api.coingecko.com/api/v3/simple/price', {
-      params: { ids: coin.id, vs_currencies: 'eur' },
-    });
-
-    const eurPrice = priceRes.data[coin.id]?.eur;
-    if (eurPrice !== undefined) {
-      return Math.round(eurPrice * 100);
-    }
-    return undefined;
-  } catch (err) {
-    logger.warn({ err, symbol }, '[HoldingService] Failed to fetch crypto price from any source');
-    return undefined;
   }
 }
 
@@ -622,7 +584,7 @@ export async function updatePriceForSymbol(
   } catch (err) {
     logger.warn(
       { err, symbol, sourceCurrency },
-      'Failed to fetch exchange rates for price update; using unconverted price',
+      'Failed to fetch exchange rates; holdings in other currencies keep their last price',
     );
   }
 
@@ -631,6 +593,8 @@ export async function updatePriceForSymbol(
   // Update each holding with its converted price
   for (const holding of holdings) {
     const holdingCurrency = holding.currency.toUpperCase();
+    // A stale price is better than one expressed in the wrong currency
+    if (rates[holdingCurrency] === undefined) continue;
     const priceInHoldingCurrency = convertWithRates(
       priceInSourceCurrency,
       sourceCurrency,

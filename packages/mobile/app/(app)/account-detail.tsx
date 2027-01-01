@@ -33,6 +33,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ArrowLeftRight,
+  type LucideIcon,
 } from 'lucide-react-native';
 import type React from 'react';
 import { radius, spacing, type ThemeColors, getShadow } from '@/theme';
@@ -44,9 +45,7 @@ import { useTransactions, useCategories } from '@/api/transactions';
 import { AccountFormModal, ACCOUNT_TYPE_LABELS } from '@/components/AccountFormModal';
 import * as Haptics from 'expo-haptics';
 
-type IconComponent = React.ComponentType<{ size: number; color: string; strokeWidth?: number }>;
-
-const TYPE_ICON: Record<AccountType, IconComponent> = {
+const TYPE_ICON: Record<AccountType, LucideIcon> = {
   checking: Landmark,
   savings: Coins,
   cash: Wallet,
@@ -71,7 +70,7 @@ export default function AccountDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [newBalance, setNewBalance] = useState('');
 
-  const accountId = Array.isArray(id) ? id[0] : id ?? null;
+  const accountId = Array.isArray(id) ? id[0] : (id ?? null);
 
   const { data: account, isLoading, refetch } = useAccount(accountId);
   const { data: txResult } = useTransactions({ accountId: accountId ?? undefined, limit: 15 });
@@ -260,14 +259,14 @@ export default function AccountDetailScreen() {
                   tx.type === 'income'
                     ? colors.incomeLight
                     : tx.type === 'expense'
-                    ? colors.expenseLight
-                    : colors.transferLight;
+                      ? colors.expenseLight
+                      : colors.transferLight;
                 const amountColor =
                   tx.type === 'income'
                     ? colors.income
                     : tx.type === 'expense'
-                    ? colors.expense
-                    : colors.transfer;
+                      ? colors.expense
+                      : colors.transfer;
                 const prefix = tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : '';
 
                 return (

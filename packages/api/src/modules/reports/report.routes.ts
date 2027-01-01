@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../middlewares/authenticate.js';
+import { flexDate, objectId } from '../../utils/validation.js';
 import {
   generateMonthlyReport,
   generateYearlyReport,
@@ -8,17 +9,6 @@ import {
 } from './report.service.js';
 
 // ---- Zod schemas -------------------------------------------------------------
-
-// Accepts both date-only (YYYY-MM-DD) and full ISO datetime strings
-const flexDate = z.string().transform((s, ctx) => {
-  const normalised = /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T00:00:00.000Z` : s;
-  const d = new Date(normalised);
-  if (isNaN(d.getTime())) {
-    ctx.addIssue({ code: 'custom', message: 'Invalid date format' });
-    return z.NEVER;
-  }
-  return d;
-});
 
 const MonthlyQuerySchema = z.object({
   year: z
@@ -42,8 +32,8 @@ const ExportQuerySchema = z.object({
   format: z.literal('csv').default('csv'),
   from: flexDate.optional(),
   to: flexDate.optional(),
-  accountId: z.string().optional(),
-  categoryId: z.string().optional(),
+  accountId: objectId.optional(),
+  categoryId: objectId.optional(),
   type: z.enum(['income', 'expense', 'transfer', 'adjustment']).optional(),
 });
 
@@ -57,9 +47,7 @@ const REPORT_RATE_LIMIT = {
 
 // ---- Route registration ------------------------------------------------------
 
-export async function registerReportRoutes(
-  fastify: FastifyInstance,
-): Promise<void> {
+export async function registerReportRoutes(fastify: FastifyInstance): Promise<void> {
   // GET /reports/monthly?year=2026&month=3
   fastify.get(
     '/reports/monthly',
@@ -100,10 +88,7 @@ export async function registerReportRoutes(
 
       return reply
         .header('Content-Type', 'application/pdf')
-        .header(
-          'Content-Disposition',
-          `attachment; filename="informe-anual-${query.year}.pdf"`,
-        )
+        .header('Content-Disposition', `attachment; filename="informe-anual-${query.year}.pdf"`)
         .header('Content-Length', pdfBuffer.length)
         .send(pdfBuffer);
     },
@@ -126,17 +111,14 @@ export async function registerReportRoutes(
         accountId: query.accountId,
         categoryId: query.categoryId,
         type: query.type,
-      } as any);
+      });
 
       const now = new Date();
       const dateTag = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
       return reply
         .header('Content-Type', 'text/csv; charset=utf-8')
-        .header(
-          'Content-Disposition',
-          `attachment; filename="transacciones-${dateTag}.csv"`,
-        )
+        .header('Content-Disposition', `attachment; filename="transacciones-${dateTag}.csv"`)
         .send(csv);
     },
   );

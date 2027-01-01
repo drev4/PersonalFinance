@@ -1,14 +1,28 @@
-import { View, StyleSheet, Animated } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  Animated,
+  type DimensionValue,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { useEffect, useRef } from 'react';
 
 interface SkeletonProps {
-  width?: number | string;
+  width?: DimensionValue;
   height?: number;
   borderRadius?: number;
   marginBottom?: number;
+  style?: StyleProp<ViewStyle>;
 }
 
-export function Skeleton({ width = '100%', height = 16, borderRadius = 4, marginBottom = 8 }: SkeletonProps) {
+export function Skeleton({
+  width = '100%',
+  height = 16,
+  borderRadius = 4,
+  marginBottom = 8,
+  style,
+}: SkeletonProps) {
   const fadeAnim = useRef(new Animated.Value(0.3)).current;
 
   useEffect(() => {
@@ -25,12 +39,13 @@ export function Skeleton({ width = '100%', height = 16, borderRadius = 4, margin
       style={[
         styles.skeleton,
         {
-          width: typeof width === 'number' ? width : width,
+          width,
           height,
           borderRadius,
           marginBottom,
           opacity: fadeAnim,
-        } as any,
+        },
+        style,
       ]}
     />
   );

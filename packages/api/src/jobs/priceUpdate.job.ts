@@ -2,9 +2,9 @@ import cron from 'node-cron';
 import { pino } from 'pino';
 import { getUniqueSymbolsByType } from '../modules/holdings/holding.repository.js';
 import { updatePriceForSymbol } from '../modules/holdings/holding.service.js';
-import { PriceSnapshotModel } from '../modules/holdings/priceSnapshot.model.js';
 import { getLatestQuotes } from '../modules/holdings/integrations/coinmarketcap.client.js';
 import { getQuote } from '../modules/holdings/integrations/finnhub.client.js';
+import { PriceSnapshotModel } from '../modules/holdings/priceSnapshot.model.js';
 
 const logger = pino({ name: 'job.priceUpdate' });
 

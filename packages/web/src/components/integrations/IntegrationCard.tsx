@@ -97,7 +97,7 @@ export default function IntegrationCard({
             {/* Last sync info */}
             {status.lastSyncAt ? (
               <p className="text-xs text-gray-500">
-                Ultima sincronización:{' '}
+                Última sincronización:{' '}
                 <span className="font-medium text-gray-700">
                   {formatDate(status.lastSyncAt, 'relative')}
                 </span>

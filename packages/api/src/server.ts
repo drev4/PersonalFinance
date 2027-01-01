@@ -1,38 +1,38 @@
-import Fastify, { type FastifyError } from 'fastify';
-import helmet from '@fastify/helmet';
-import cors from '@fastify/cors';
-import rateLimit from '@fastify/rate-limit';
 import cookie from '@fastify/cookie';
-import { ZodError } from 'zod';
-import env from './config/env.js';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import Fastify from 'fastify';
 import { connectDB } from './config/db.js';
+import env from './config/env.js';
 import { createRedisClient, getRedisClient, closeRedisClient } from './config/redis.js';
-import sanitizePlugin from './middlewares/sanitize.js';
-import securityHeadersPlugin from './middlewares/securityHeaders.js';
+import { scheduleAllJobs } from './jobs/index.js';
+import { CorsError, errorHandler } from './middlewares/errorHandler.js';
 import {
   apiRateLimit,
   rateLimitErrorBuilder,
   rateLimitAllowList,
 } from './middlewares/rateLimiter.js';
-import { registerAuthRoutes } from './modules/auth/auth.routes.js';
-import { registerUsersRoutes } from './modules/users/users.routes.js';
-import { registerCategoryRoutes } from './modules/categories/category.routes.js';
+import sanitizePlugin from './middlewares/sanitize.js';
+import securityHeadersPlugin from './middlewares/securityHeaders.js';
 import { registerAccountRoutes } from './modules/accounts/account.routes.js';
-import { registerTransactionRoutes } from './modules/transactions/transaction.routes.js';
-import { registerCategoryRuleRoutes } from './modules/transactions/categoryRule.routes.js';
-import { registerDashboardRoutes } from './modules/dashboard/dashboard.routes.js';
+import { registerAuthRoutes } from './modules/auth/auth.routes.js';
 import { registerBudgetRoutes } from './modules/budgets/budget.routes.js';
+import { registerCategoryRoutes } from './modules/categories/category.routes.js';
+import { registerCurrencyRoutes } from './modules/currency/currency.routes.js';
+import { registerDashboardRoutes } from './modules/dashboard/dashboard.routes.js';
+import { registerDebtRoutes } from './modules/debts/debt.routes.js';
 import { registerGoalRoutes } from './modules/goals/goal.routes.js';
-import { registerRecurringRoutes } from './modules/transactions/recurring.routes.js';
 import { registerHoldingsRoutes } from './modules/holdings/holding.routes.js';
+import { registerPriceAlertRoutes } from './modules/holdings/priceAlert.routes.js';
 import { registerIntegrationRoutes } from './modules/integrations/integration.routes.js';
-import { registerSimulatorRoutes } from './modules/simulators/simulator.routes.js';
 import { registerNotificationRoutes } from './modules/notifications/notification.routes.js';
 import { registerReportRoutes } from './modules/reports/report.routes.js';
-import { registerCurrencyRoutes } from './modules/currency/currency.routes.js';
-import { registerPriceAlertRoutes } from './modules/holdings/priceAlert.routes.js';
-import { registerDebtRoutes } from './modules/debts/debt.routes.js';
-import { scheduleAllJobs } from './jobs/index.js';
+import { registerSimulatorRoutes } from './modules/simulators/simulator.routes.js';
+import { registerCategoryRuleRoutes } from './modules/transactions/categoryRule.routes.js';
+import { registerRecurringRoutes } from './modules/transactions/recurring.routes.js';
+import { registerTransactionRoutes } from './modules/transactions/transaction.routes.js';
+import { registerUsersRoutes } from './modules/users/users.routes.js';
 
 const fastify = Fastify({
   logger: {
@@ -95,7 +95,7 @@ await fastify.register(cors, {
       cb(null, true);
       return;
     }
-    cb(new Error(`Origin ${origin} is not allowed by CORS policy`), false);
+    cb(new CorsError(origin), false);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -138,52 +138,7 @@ await fastify.register(cookie);
 
 // ---- Error handler ---------------------------------------------------------
 
-fastify.setErrorHandler((error: FastifyError | ZodError | Error, _request, reply) => {
-  // Zod validation errors
-  if (error instanceof ZodError) {
-    return reply.status(400).send({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Request validation failed',
-        details: error.issues,
-      },
-    });
-  }
-
-  // Fastify-native errors (e.g. rate limit, 404, etc.)
-  if ('statusCode' in error && typeof error.statusCode === 'number') {
-    const statusCode = error.statusCode;
-
-    // Rate limit errors from @fastify/rate-limit already return formatted responses
-    if (statusCode === 429) {
-      return reply.status(429).send({
-        error: {
-          code: 'RATE_LIMIT_EXCEEDED',
-          message: error.message,
-        },
-      });
-    }
-
-    return reply.status(statusCode).send({
-      error: {
-        code: 'REQUEST_ERROR',
-        message: error.message,
-      },
-    });
-  }
-
-  // Generic / unhandled errors
-  fastify.log.error(error);
-  return reply.status(500).send({
-    error: {
-      code: 'INTERNAL_ERROR',
-      message:
-        env.NODE_ENV === 'production'
-          ? 'An unexpected error occurred'
-          : error.message ?? 'An unexpected error occurred',
-    },
-  });
-});
+fastify.setErrorHandler(errorHandler);
 
 // ---- Decorators ------------------------------------------------------------
 
@@ -305,4 +260,4 @@ process.on('SIGINT', () => {
   void shutdown();
 });
 
-start();
+void start();

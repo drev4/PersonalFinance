@@ -1,6 +1,8 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../middlewares/authenticate.js';
+import { flexDate, objectId, positiveIntQuery } from '../../utils/validation.js';
+import { scanReceipt } from './receipt.service.js';
 import {
   getTransactions,
   getTransaction,
@@ -14,32 +16,20 @@ import {
   getDistinctTags,
   TransactionError,
 } from './transaction.service.js';
-import { scanReceipt } from './receipt.service.js';
 
 // ---- Zod schemas -------------------------------------------------------------
 
 const TransactionTypeEnum = z.enum(['income', 'expense', 'transfer', 'adjustment']);
 const TransactionSourceEnum = z.enum(['manual', 'binance', 'csv_import', 'adjustment']);
 
-// Accepts both date-only (YYYY-MM-DD) and full ISO datetime strings
-const flexDate = z.string().transform((s, ctx) => {
-  const normalised = /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T00:00:00.000Z` : s;
-  const d = new Date(normalised);
-  if (isNaN(d.getTime())) {
-    ctx.addIssue({ code: 'custom', message: 'Invalid date format' });
-    return z.NEVER;
-  }
-  return d;
-});
-
 const CreateTransactionSchema = z.object({
-  accountId: z.string().min(1),
+  accountId: objectId,
   type: TransactionTypeEnum,
   amount: z.number().int('Amount must be an integer (cents)').positive(),
   currency: z.string().length(3).toUpperCase(),
   date: flexDate,
   description: z.string().min(1).max(500),
-  categoryId: z.string().optional(),
+  categoryId: objectId.optional(),
   tags: z.array(z.string()).optional(),
   attachments: z.array(z.string()).optional(),
   source: TransactionSourceEnum.optional(),
@@ -51,14 +41,14 @@ const UpdateTransactionSchema = z.object({
   currency: z.string().length(3).toUpperCase().optional(),
   date: flexDate.optional(),
   description: z.string().min(1).max(500).optional(),
-  categoryId: z.string().optional(),
+  categoryId: objectId.optional(),
   tags: z.array(z.string()).optional(),
   attachments: z.array(z.string()).optional(),
 });
 
 const CreateTransferSchema = z.object({
-  fromAccountId: z.string().min(1),
-  toAccountId: z.string().min(1),
+  fromAccountId: objectId,
+  toAccountId: objectId,
   amount: z.number().int('Amount must be an integer (cents)').positive(),
   date: flexDate,
   description: z.string().min(1).max(500),
@@ -68,28 +58,22 @@ const CreateTransferSchema = z.object({
 });
 
 const BulkCreateSchema = z.object({
-  transactions: z.array(CreateTransactionSchema).min(1),
+  transactions: z.array(CreateTransactionSchema).min(1).max(5000),
 });
 
 const ListQuerySchema = z.object({
   from: flexDate.optional(),
   to: flexDate.optional(),
-  categoryId: z.string().optional(),
-  accountId: z.string().optional(),
+  categoryId: objectId.optional(),
+  accountId: objectId.optional(),
   type: TransactionTypeEnum.optional(),
   search: z.string().optional(),
   tags: z
     .string()
     .transform((s) => s.split(',').filter(Boolean))
     .optional(),
-  page: z
-    .string()
-    .transform((s) => parseInt(s, 10))
-    .optional(),
-  limit: z
-    .string()
-    .transform((s) => parseInt(s, 10))
-    .optional(),
+  page: positiveIntQuery.optional(),
+  limit: positiveIntQuery.optional(),
 });
 
 const SpendingQuerySchema = z.object({
@@ -98,13 +82,10 @@ const SpendingQuerySchema = z.object({
 });
 
 const CashflowQuerySchema = z.object({
-  months: z
-    .string()
-    .transform((s) => parseInt(s, 10))
-    .refine((n) => n >= 1 && n <= 24, { message: 'months must be between 1 and 24' })
-    .optional()
-    .default(6),
+  months: positiveIntQuery.max(24, 'months must be between 1 and 24').default(6),
 });
+
+const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
 
 const ScanReceiptSchema = z.object({
   image: z.string().min(100),
@@ -144,8 +125,7 @@ export async function registerTransactionRoutes(fastify: FastifyInstance): Promi
     async (request, reply) => {
       const { userId } = request.user;
       const query = CashflowQuerySchema.parse(request.query);
-      const months = typeof query.months === 'string' ? parseInt(query.months, 10) : query.months;
-      const data = await getCashflow(userId, months);
+      const data = await getCashflow(userId, query.months);
       return reply.send({ data });
     },
   );
@@ -161,7 +141,7 @@ export async function registerTransactionRoutes(fastify: FastifyInstance): Promi
   fastify.get('/transactions', { preHandler: requireAuth }, async (request, reply) => {
     const { userId } = request.user;
     const filters = ListQuerySchema.parse(request.query);
-    const result = await getTransactions(userId, filters as any);
+    const result = await getTransactions(userId, filters);
     return reply.send({ data: result });
   });
 
@@ -171,7 +151,7 @@ export async function registerTransactionRoutes(fastify: FastifyInstance): Promi
     const body = CreateTransferSchema.parse(request.body);
 
     try {
-      const result = await createTransfer(userId, body as any);
+      const result = await createTransfer(userId, body);
       return reply.status(201).send({ data: result });
     } catch (err) {
       return handleTxError(err, reply);
@@ -183,12 +163,15 @@ export async function registerTransactionRoutes(fastify: FastifyInstance): Promi
     const { userId } = request.user;
     const body = BulkCreateSchema.parse(request.body);
 
-    const result = await bulkCreate(
-      userId,
-      body.transactions.map((t) => ({ ...t, userId })) as any,
-    );
-
-    return reply.status(201).send({ data: result });
+    try {
+      const result = await bulkCreate(
+        userId,
+        body.transactions.map((t) => ({ ...t, userId })),
+      );
+      return reply.status(201).send({ data: result });
+    } catch (err) {
+      return handleTxError(err, reply);
+    }
   });
 
   // POST /transactions
@@ -197,7 +180,7 @@ export async function registerTransactionRoutes(fastify: FastifyInstance): Promi
     const body = CreateTransactionSchema.parse(request.body);
 
     try {
-      const tx = await createTransaction(userId, { ...body, userId } as any);
+      const tx = await createTransaction(userId, { ...body, userId });
       return reply.status(201).send({ data: tx });
     } catch (err) {
       return handleTxError(err, reply);
@@ -231,7 +214,7 @@ export async function registerTransactionRoutes(fastify: FastifyInstance): Promi
       const body = UpdateTransactionSchema.parse(request.body);
 
       try {
-        const tx = await updateTransaction(userId, id, body as any);
+        const tx = await updateTransaction(userId, id, body);
 
         return reply.send({ data: tx });
       } catch (err) {
@@ -260,11 +243,20 @@ export async function registerTransactionRoutes(fastify: FastifyInstance): Promi
   // POST /transactions/scan-receipt
   fastify.post(
     '/transactions/scan-receipt',
-    { preHandler: requireAuth },
+    {
+      preHandler: requireAuth,
+      bodyLimit: MAX_RECEIPT_BYTES,
+      // Base64 photos are far longer than the default string cap
+      config: { maxStringLength: MAX_RECEIPT_BYTES },
+    },
     async (request, reply) => {
       const { image } = ScanReceiptSchema.parse(request.body);
-      const result = await scanReceipt(image);
-      return reply.send({ data: result });
+      try {
+        const result = await scanReceipt(image);
+        return reply.send({ data: result });
+      } catch (err) {
+        return handleTxError(err, reply);
+      }
     },
   );
 }

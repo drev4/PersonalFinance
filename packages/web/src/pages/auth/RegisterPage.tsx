@@ -34,17 +34,17 @@ const registerSchema = z
       .min(2, 'El nombre debe tener al menos 2 caracteres'),
     email: z
       .string()
-      .min(1, 'El correo electronico es requerido')
-      .email('Ingresa un correo electronico valido'),
+      .min(1, 'El correo electrónico es requerido')
+      .email('Ingresa un correo electrónico válido'),
     password: z
       .string()
-      .min(1, 'La contrasena es requerida')
-      .min(8, 'La contrasena debe tener al menos 8 caracteres')
-      .regex(/\d/, 'La contrasena debe contener al menos un numero'),
-    confirmPassword: z.string().min(1, 'Confirma tu contrasena'),
+      .min(1, 'La contraseña es requerida')
+      .min(8, 'La contraseña debe tener al menos 8 caracteres')
+      .regex(/\d/, 'La contraseña debe contener al menos un número'),
+    confirmPassword: z.string().min(1, 'Confirma tu contraseña'),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: 'Las contrasenas no coinciden',
+    message: 'Las contraseñas no coinciden',
     path: ['confirmPassword'],
   });
 
@@ -101,8 +101,8 @@ export default function RegisterPage(): React.ReactElement {
                 Cuenta creada exitosamente
               </h2>
               <p className="text-gray-600">
-                Revisa tu correo electronico para verificar tu cuenta. Seras redirigido al inicio de
-                sesion en unos segundos.
+                Revisa tu correo electrónico para verificar tu cuenta. Serás redirigido al inicio de
+                sesión en unos segundos.
               </p>
             </CardContent>
           </Card>
@@ -149,7 +149,7 @@ export default function RegisterPage(): React.ReactElement {
                       <FormControl>
                         <Input
                           type="text"
-                          placeholder="Juan Perez"
+                          placeholder="Juan Pérez"
                           autoComplete="name"
                           disabled={registerMutation.isPending}
                           {...field}
@@ -165,7 +165,7 @@ export default function RegisterPage(): React.ReactElement {
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Correo electronico</FormLabel>
+                      <FormLabel>Correo electrónico</FormLabel>
                       <FormControl>
                         <Input
                           type="email"
@@ -185,7 +185,7 @@ export default function RegisterPage(): React.ReactElement {
                   name="password"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Contrasena</FormLabel>
+                      <FormLabel>Contraseña</FormLabel>
                       <div className="relative">
                         <FormControl>
                           <Input
@@ -199,7 +199,7 @@ export default function RegisterPage(): React.ReactElement {
                         </FormControl>
                         <button
                           type="button"
-                          aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
+                          aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                           onClick={() => setShowPassword((prev) => !prev)}
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
                         >
@@ -220,7 +220,7 @@ export default function RegisterPage(): React.ReactElement {
                   name="confirmPassword"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Confirmar contrasena</FormLabel>
+                      <FormLabel>Confirmar contraseña</FormLabel>
                       <div className="relative">
                         <FormControl>
                           <Input
@@ -235,7 +235,7 @@ export default function RegisterPage(): React.ReactElement {
                         <button
                           type="button"
                           aria-label={
-                            showConfirmPassword ? 'Ocultar confirmacion' : 'Mostrar confirmacion'
+                            showConfirmPassword ? 'Ocultar confirmación' : 'Mostrar confirmación'
                           }
                           onClick={() => setShowConfirmPassword((prev) => !prev)}
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
@@ -273,7 +273,7 @@ export default function RegisterPage(): React.ReactElement {
                 to="/login"
                 className="font-medium text-primary-600 hover:text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
               >
-                Iniciar sesion
+                Iniciar sesión
               </Link>
             </p>
           </CardFooter>

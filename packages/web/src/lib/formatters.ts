@@ -1,6 +1,6 @@
 import { format, formatDistanceToNow, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
-import type { AccountType, TransactionType } from '../types/api';
+import type { AccountType, Transaction, TransactionType } from '../types/api';
 
 // ─── Currency ─────────────────────────────────────────────────────────────────
 
@@ -8,11 +8,7 @@ import type { AccountType, TransactionType } from '../types/api';
  * Formats an amount in cents to a human-readable currency string.
  * Backend stores amounts as integers (cents). We divide by 100 before displaying.
  */
-export function formatCurrency(
-  amountInCents: number,
-  currency: string,
-  locale = 'es-ES',
-): string {
+export function formatCurrency(amountInCents: number, currency: string, locale = 'es-ES'): string {
   const amount = amountInCents / 100;
   const currencyCode = currency && currency.length === 3 ? currency.toUpperCase() : 'EUR';
   return new Intl.NumberFormat(locale, {
@@ -54,18 +50,25 @@ const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   checking: 'Cuenta corriente',
   savings: 'Ahorro',
   cash: 'Efectivo',
-  credit_card: 'Tarjeta de credito',
+  credit_card: 'Tarjeta de crédito',
   real_estate: 'Inmueble',
-  vehicle: 'Vehiculo',
-  loan: 'Prestamo',
+  vehicle: 'Vehículo',
+  loan: 'Préstamo',
   mortgage: 'Hipoteca',
   crypto: 'Cripto',
-  investment: 'Inversion',
+  investment: 'Inversión',
   other: 'Otro',
 };
 
 export function getAccountTypeLabel(type: AccountType): string {
   return ACCOUNT_TYPE_LABELS[type] ?? 'Desconocido';
+}
+
+const LIABILITY_TYPES: readonly AccountType[] = ['loan', 'mortgage', 'credit_card'];
+
+/** The balance of these accounts is what is owed, stored as a positive number. */
+export function isLiabilityType(type: AccountType): boolean {
+  return LIABILITY_TYPES.includes(type);
 }
 
 // ─── Account type icons (Lucide icon names) ───────────────────────────────────
@@ -99,4 +102,25 @@ const TRANSACTION_TYPE_COLORS: Record<TransactionType, string> = {
 
 export function getTransactionTypeColor(type: TransactionType): string {
   return TRANSACTION_TYPE_COLORS[type] ?? 'text-gray-600';
+}
+
+// ─── Transaction amounts ──────────────────────────────────────────────────────
+
+type SignableTransaction = Pick<Transaction, 'type' | 'amount' | 'direction'>;
+
+/** Stored amounts are always positive; this is the effect on the account balance. */
+export function getSignedAmount(tx: SignableTransaction): number {
+  const isOutgoing =
+    tx.type === 'expense' ||
+    tx.type === 'transfer' ||
+    (tx.type === 'adjustment' && tx.direction === 'out');
+  return isOutgoing ? -tx.amount : tx.amount;
+}
+
+export function getTransactionTypeLabel(
+  tx: Pick<Transaction, 'type' | 'transferToAccountId'>,
+): string {
+  if (tx.type === 'transfer' || tx.transferToAccountId) return 'Transferencia';
+  if (tx.type === 'adjustment') return 'Ajuste';
+  return tx.type === 'income' ? 'Ingreso' : 'Gasto';
 }

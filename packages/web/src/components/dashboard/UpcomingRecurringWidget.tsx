@@ -16,7 +16,7 @@ function formatNextDate(dateStr: string): string {
   try {
     const date = parseISO(dateStr);
     if (isToday(date)) return 'Hoy';
-    if (isTomorrow(date)) return 'Manana';
+    if (isTomorrow(date)) return 'Mañana';
 
     const distance = formatDistanceToNow(date, { addSuffix: false, locale: es });
     const formatted = format(date, 'd MMM', { locale: es });
@@ -72,7 +72,7 @@ export default function UpcomingRecurringWidget(): React.ReactElement {
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <CardTitle className="text-base font-semibold text-gray-600">
-            Proximos pagos recurrentes
+            Próximos pagos recurrentes
           </CardTitle>
           <CalendarClock className="h-4 w-4 text-gray-400" aria-hidden="true" />
         </div>
@@ -91,14 +91,14 @@ export default function UpcomingRecurringWidget(): React.ReactElement {
         {/* Empty */}
         {!isLoading && sorted.length === 0 && (
           <div className="flex flex-1 items-center justify-center py-8 text-center">
-            <p className="text-sm text-gray-400">No hay pagos proximos.</p>
+            <p className="text-sm text-gray-400">No hay pagos próximos.</p>
           </div>
         )}
 
         {/* List */}
         {!isLoading && sorted.length > 0 && (
           <>
-            <ul className="divide-y divide-gray-100" aria-label="Proximos pagos recurrentes">
+            <ul className="divide-y divide-gray-100" aria-label="Próximos pagos recurrentes">
               {sorted.map((tx) => {
                 const nextDate = getNextDate(tx);
                 return (

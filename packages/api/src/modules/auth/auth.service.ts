@@ -1,11 +1,16 @@
-import bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
-import { v4 as uuidv4 } from 'uuid';
+import bcrypt from 'bcryptjs';
 import {
   generateSecret as totpGenerateSecret,
-  verifySync as totpVerify,
+  verifySync as totpVerifySync,
   generateURI as totpGenerateURI,
 } from 'otplib';
+import { v4 as uuidv4 } from 'uuid';
+import { getRedisClient } from '../../config/redis.js';
+import { safeCompare } from '../../utils/crypto.js';
+import { sendPasswordResetEmail, sendEmailVerification } from '../../utils/email.js';
+import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../utils/jwt.js';
+import { seedDefaultCategories } from '../categories/category.repository.js';
 import type { IUser } from '../users/user.model.js';
 import {
   findByEmail,
@@ -19,16 +24,14 @@ import {
   enableTwoFactor,
   disableTwoFactor,
 } from '../users/user.repository.js';
-import { getRedisClient } from '../../config/redis.js';
-import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../utils/jwt.js';
-import { sendPasswordResetEmail, sendEmailVerification } from '../../utils/email.js';
-import { seedDefaultCategories } from '../categories/category.repository.js';
 
 const BCRYPT_COST = 12;
 const REFRESH_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 const RESET_TOKEN_TTL_SECONDS = 60 * 60; // 1 hour
 const VERIFY_TOKEN_TTL_SECONDS = 24 * 60 * 60; // 24 hours
 const TOTP_TEMP_TTL_SECONDS = 5 * 60; // 5 minutes
+/** Accept codes from the adjacent 30s window to absorb clock drift on the phone. */
+const TOTP_TOLERANCE_SECONDS = 30;
 
 // ---- Types ----------------------------------------------------------------
 
@@ -91,7 +94,19 @@ export class AuthError extends Error {
   }
 }
 
-function toSafeUser(user: IUser): SafeUser {
+/**
+ * `verifySync` returns a result object (always truthy), so its `valid` flag must
+ * be read explicitly. It also throws on malformed codes, which count as invalid.
+ */
+function isTotpValid(token: string, secret: string): boolean {
+  try {
+    return totpVerifySync({ token, secret, epochTolerance: TOTP_TOLERANCE_SECONDS }).valid;
+  } catch {
+    return false;
+  }
+}
+
+export function toSafeUser(user: IUser): SafeUser {
   return {
     id: user._id.toHexString(),
     email: user.email,
@@ -211,7 +226,7 @@ export async function login(dto: LoginDTO): Promise<AuthResult | TwoFactorRequir
     if (secret === null) {
       throw new AuthError('TWO_FACTOR_NOT_SETUP', '2FA is enabled but no secret found', 500);
     }
-    const valid = totpVerify({ token: dto.totpCode, secret });
+    const valid = isTotpValid(dto.totpCode, secret);
     if (!valid) {
       throw new AuthError('INVALID_TOTP', 'Invalid or expired verification code', 401);
     }
@@ -259,7 +274,7 @@ export async function completeTwoFactorLogin(
     throw new AuthError('TWO_FACTOR_NOT_SETUP', '2FA is enabled but no secret found', 500);
   }
 
-  const valid = totpVerify({ token: totpCode, secret });
+  const valid = isTotpValid(totpCode, secret);
   if (!valid) {
     throw new AuthError('INVALID_TOTP', 'Invalid or expired verification code', 401);
   }
@@ -285,6 +300,12 @@ export async function setup2FA(userId: string): Promise<TwoFactorSetupResult> {
     throw new AuthError('USER_NOT_FOUND', 'User not found', 404);
   }
 
+  // Overwriting the secret of an active 2FA would lock the user out (or let a
+  // hijacked session replace the second factor). It must be disabled first.
+  if (user.twoFactorEnabled) {
+    throw new AuthError('TWO_FACTOR_ALREADY_ENABLED', '2FA is already enabled', 409);
+  }
+
   const secret = totpGenerateSecret();
   await setTwoFactorSecret(userId, secret);
 
@@ -299,7 +320,7 @@ export async function verify2FA(userId: string, totpCode: string): Promise<void>
     throw new AuthError('TWO_FACTOR_NOT_SETUP', 'Call setup first', 400);
   }
 
-  const valid = totpVerify({ token: totpCode, secret });
+  const valid = isTotpValid(totpCode, secret);
   if (!valid) {
     throw new AuthError('INVALID_TOTP', 'Invalid or expired verification code', 400);
   }
@@ -422,7 +443,7 @@ export async function resetPassword(token: string, newPassword: string): Promise
   const redis = getRedisClient();
   const storedHash = await redis.get(resetKey(userId));
 
-  if (storedHash === null || storedHash !== tokenHash) {
+  if (storedHash === null || !safeCompare(storedHash, tokenHash)) {
     throw new AuthError('INVALID_RESET_TOKEN', 'Invalid or expired reset token', 400);
   }
 
@@ -437,30 +458,16 @@ export async function resetPassword(token: string, newPassword: string): Promise
   // Invalidate the reset token immediately
   await redis.del(resetKey(userId));
 
-  // Invalidate all refresh tokens for this user by scanning the pattern
-  // Use SCAN to avoid blocking Redis
-  const stream = redis.scanStream({ match: `refresh:${userId}:*`, count: 100 });
+  await revokeAllSessions(userId);
+}
 
-  await new Promise<void>((resolve, reject) => {
-    const keysToDelete: string[] = [];
-
-    stream.on('data', (keys: string[]) => {
-      keysToDelete.push(...keys);
-    });
-
-    stream.on('end', () => {
-      if (keysToDelete.length === 0) {
-        resolve();
-        return;
-      }
-      redis
-        .del(...keysToDelete)
-        .then(() => resolve())
-        .catch(reject);
-    });
-
-    stream.on('error', reject);
-  });
+/** Invalidates every refresh token of the user, signing out all of their devices. */
+export async function revokeAllSessions(userId: string): Promise<void> {
+  const redis = getRedisClient();
+  // SCAN instead of KEYS to avoid blocking Redis
+  for await (const keys of redis.scanStream({ match: `refresh:${userId}:*`, count: 100 })) {
+    if ((keys as string[]).length > 0) await redis.del(...(keys as string[]));
+  }
 }
 
 export async function verifyEmail(token: string): Promise<void> {
@@ -477,7 +484,7 @@ export async function verifyEmail(token: string): Promise<void> {
   const redis = getRedisClient();
   const storedHash = await redis.get(verifyEmailKey(userId));
 
-  if (storedHash === null || storedHash !== tokenHash) {
+  if (storedHash === null || !safeCompare(storedHash, tokenHash)) {
     throw new AuthError('INVALID_VERIFICATION_TOKEN', 'Invalid or expired verification token', 400);
   }
 

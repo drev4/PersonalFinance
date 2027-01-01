@@ -23,7 +23,7 @@ export async function exportTransactionsCsv(filters: {
   categoryId?: string;
   type?: string;
 }): Promise<Blob> {
-  const response = await apiClient.get<Blob>('/reports/export/transactions', {
+  const response = await apiClient.get<Blob>('/reports/export', {
     params: filters,
     responseType: 'blob',
   });

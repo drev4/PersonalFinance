@@ -25,6 +25,7 @@ import {
 } from '../../components/ui/form';
 import { Input } from '../../components/ui/input';
 import { useLogin, useCompleteTwoFactorLogin } from '../../hooks/useAuth';
+import { useUiStore } from '../../stores/uiStore';
 
 // ─── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -54,6 +55,8 @@ type TotpFormValues = z.infer<typeof totpSchema>;
 export default function LoginPage(): React.ReactElement {
   const [showPassword, setShowPassword] = useState(false);
   const [tempToken, setTempToken] = useState<string | null>(null);
+  const notice = useUiStore((s) => s.loginNotice);
+  const setLoginNotice = useUiStore((s) => s.setLoginNotice);
 
   const loginMutation = useLogin((token) => setTempToken(token));
   const twoFactorMutation = useCompleteTwoFactorLogin();
@@ -69,6 +72,7 @@ export default function LoginPage(): React.ReactElement {
   });
 
   function onLoginSubmit(values: LoginFormValues): void {
+    setLoginNotice(null);
     loginMutation.mutate(values);
   }
 
@@ -81,15 +85,15 @@ export default function LoginPage(): React.ReactElement {
     loginMutation.error instanceof Error
       ? loginMutation.error.message
       : loginMutation.isError
-      ? 'Credenciales incorrectas. Intenta de nuevo.'
-      : null;
+        ? 'Credenciales incorrectas. Intenta de nuevo.'
+        : null;
 
   const totpError =
     twoFactorMutation.error instanceof Error
       ? twoFactorMutation.error.message
       : twoFactorMutation.isError
-      ? 'Código inválido o expirado. Intenta de nuevo.'
-      : null;
+        ? 'Código inválido o expirado. Intenta de nuevo.'
+        : null;
 
   // ── 2FA step ──
   if (tempToken !== null) {
@@ -189,16 +193,21 @@ export default function LoginPage(): React.ReactElement {
             <TrendingUp className="h-8 w-8 text-white" aria-hidden="true" />
           </div>
           <h1 className="text-3xl font-bold text-gray-900">Finanzas App</h1>
-          <p className="mt-1 text-sm text-gray-500">Gestion de finanzas personales</p>
+          <p className="mt-1 text-sm text-gray-500">Gestión de finanzas personales</p>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">Iniciar sesion</CardTitle>
+            <CardTitle className="text-xl">Iniciar sesión</CardTitle>
             <CardDescription>Ingresa tus credenciales para acceder a tu cuenta</CardDescription>
           </CardHeader>
 
           <CardContent>
+            {notice && !loginError && (
+              <Alert className="mb-4">
+                <AlertDescription>{notice}</AlertDescription>
+              </Alert>
+            )}
             {loginError && (
               <Alert variant="destructive" className="mb-4">
                 <AlertDescription>{loginError}</AlertDescription>
@@ -216,7 +225,7 @@ export default function LoginPage(): React.ReactElement {
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Correo electronico</FormLabel>
+                      <FormLabel>Correo electrónico</FormLabel>
                       <FormControl>
                         <Input
                           type="email"
@@ -236,7 +245,7 @@ export default function LoginPage(): React.ReactElement {
                   name="password"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Contrasena</FormLabel>
+                      <FormLabel>Contraseña</FormLabel>
                       <div className="relative">
                         <FormControl>
                           <Input
@@ -250,7 +259,7 @@ export default function LoginPage(): React.ReactElement {
                         </FormControl>
                         <button
                           type="button"
-                          aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
+                          aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                           onClick={() => setShowPassword((prev) => !prev)}
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
                         >
@@ -271,7 +280,7 @@ export default function LoginPage(): React.ReactElement {
                     to="/forgot-password"
                     className="text-sm text-primary-600 hover:text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
                   >
-                    Olvidaste tu contrasena?
+                    ¿Olvidaste tu contraseña?
                   </Link>
                 </div>
 
@@ -279,10 +288,10 @@ export default function LoginPage(): React.ReactElement {
                   {loginMutation.isPending ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      Iniciando sesion...
+                      Iniciando sesión...
                     </>
                   ) : (
-                    'Iniciar sesion'
+                    'Iniciar sesión'
                   )}
                 </Button>
               </form>
@@ -291,7 +300,7 @@ export default function LoginPage(): React.ReactElement {
 
           <CardFooter className="justify-center">
             <p className="text-sm text-gray-500">
-              No tienes cuenta?{' '}
+              ¿No tienes cuenta?{' '}
               <Link
                 to="/register"
                 className="font-medium text-primary-600 hover:text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"

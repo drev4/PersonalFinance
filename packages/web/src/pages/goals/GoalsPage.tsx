@@ -11,7 +11,7 @@ import { useGoals } from '../../hooks/useGoals';
 
 function GoalsSkeleton(): React.ReactElement {
   return (
-    <div className="web-grid-3">
+    <div className="web-grid-3 web-grid-cards">
       {Array.from({ length: 3 }).map((_, i) => (
         <div
           key={i}
@@ -102,7 +102,7 @@ export default function GoalsPage(): React.ReactElement {
         ) : (
           <>
             {activeGoals.length > 0 ? (
-              <div className="web-grid-3">
+              <div className="web-grid-3 web-grid-cards">
                 {activeGoals.map((goal) => (
                   <GoalCard key={goal._id} goal={goal} />
                 ))}
@@ -140,7 +140,7 @@ export default function GoalsPage(): React.ReactElement {
                   {completedExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </button>
                 {completedExpanded && (
-                  <div className="web-grid-3" style={{ marginTop: 16 }}>
+                  <div className="web-grid-3 web-grid-cards" style={{ marginTop: 16 }}>
                     {completedGoals.map((goal) => (
                       <GoalCard key={goal._id} goal={goal} />
                     ))}

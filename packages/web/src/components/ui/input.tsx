@@ -16,7 +16,7 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, 'aria-invalid': ariaInvalid, ...props }, ref) => {
+  ({ className, type, onFocus, 'aria-invalid': ariaInvalid, ...props }, ref) => {
     return (
       <input
         type={type}
@@ -31,6 +31,11 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         )}
         aria-invalid={ariaInvalid}
         ref={ref}
+        onFocus={(e) => {
+          // Number fields start at 0; selecting it lets people type over it
+          if (type === 'number') e.target.select();
+          onFocus?.(e);
+        }}
         {...props}
       />
     );

@@ -9,14 +9,8 @@ interface TableProps extends React.HTMLAttributes<HTMLTableElement> {
 const Table = React.forwardRef<HTMLTableElement, TableProps>(
   ({ className, caption, children, ...props }, ref) => (
     <div className="w-full overflow-auto">
-      <table
-        ref={ref}
-        className={cn('w-full caption-bottom text-sm', className)}
-        {...props}
-      >
-        {caption && (
-          <caption className="sr-only">{caption}</caption>
-        )}
+      <table ref={ref} className={cn('w-full caption-bottom text-sm', className)} {...props}>
+        {caption && <caption className="sr-only">{caption}</caption>}
         {children}
       </table>
     </div>
@@ -36,11 +30,7 @@ const TableBody = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <tbody
-    ref={ref}
-    className={cn('[&_tr:last-child]:border-0', className)}
-    {...props}
-  />
+  <tbody ref={ref} className={cn('[&_tr:last-child]:border-0', className)} {...props} />
 ));
 TableBody.displayName = 'TableBody';
 
@@ -68,7 +58,7 @@ const TableHead = React.forwardRef<
     ref={ref}
     scope={scope}
     className={cn(
-      'h-11 px-4 text-left align-middle text-xs font-semibold uppercase tracking-wide text-gray-500',
+      'h-11 px-2 sm:px-4 text-left align-middle text-xs font-semibold uppercase tracking-wide text-gray-500',
       '[&:has([role=checkbox])]:pr-0',
       className,
     )}
@@ -83,7 +73,10 @@ const TableCell = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <td
     ref={ref}
-    className={cn('px-4 py-3 align-middle text-sm text-gray-700 [&:has([role=checkbox])]:pr-0', className)}
+    className={cn(
+      'px-2 py-3 sm:px-4 align-middle text-sm text-gray-700 [&:has([role=checkbox])]:pr-0',
+      className,
+    )}
     {...props}
   />
 ));
@@ -93,11 +86,7 @@ const TableCaption = React.forwardRef<
   HTMLTableCaptionElement,
   React.HTMLAttributes<HTMLTableCaptionElement>
 >(({ className, ...props }, ref) => (
-  <caption
-    ref={ref}
-    className={cn('mt-4 text-sm text-gray-500', className)}
-    {...props}
-  />
+  <caption ref={ref} className={cn('mt-4 text-sm text-gray-500', className)} {...props} />
 ));
 TableCaption.displayName = 'TableCaption';
 

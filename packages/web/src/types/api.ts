@@ -70,7 +70,10 @@ export interface Transaction {
   description: string;
   categoryId?: string;
   tags: string[];
+  /** Set on both legs of a transfer: the one that leaves is `transfer`, the one that arrives `income`. */
   transferToAccountId?: string;
+  /** Adjustments only */
+  direction?: 'in' | 'out';
   source: string;
   externalId?: string;
   recurring?: TransactionRecurring;

@@ -1,19 +1,19 @@
 // ---- Types ------------------------------------------------------------------
 
 export interface InvestmentInputs {
-  initialAmount: number;        // céntimos
-  monthlyContribution: number;  // céntimos
-  annualReturn: number;         // % anual
+  initialAmount: number; // céntimos
+  monthlyContribution: number; // céntimos
+  annualReturn: number; // % anual
   years: number;
-  inflationRate?: number;       // % anual, para valor real
+  inflationRate?: number; // % anual, para valor real
 }
 
 export interface YearlyProjection {
   year: number;
-  contributed: number;    // total aportado hasta este año, céntimos
-  returns: number;        // rendimientos acumulados, céntimos
-  total: number;          // valor total, céntimos
-  realValue?: number;     // ajustado por inflación, céntimos
+  contributed: number; // total aportado hasta este año, céntimos
+  returns: number; // rendimientos acumulados, céntimos
+  total: number; // valor total, céntimos
+  realValue?: number; // ajustado por inflación, céntimos
 }
 
 export interface InvestmentResult {
@@ -46,7 +46,6 @@ function computeInvestment(inputs: InvestmentInputs): InvestmentResult {
   const annualProjection: YearlyProjection[] = [];
 
   let currentValue = initialAmount;
-  const totalContributed_final = initialAmount + monthlyContribution * years * 12;
 
   for (let year = 1; year <= years; year++) {
     const months = year * 12;
@@ -60,7 +59,7 @@ function computeInvestment(inputs: InvestmentInputs): InvestmentResult {
       fvContributions = monthlyContribution * months;
     } else {
       fvContributions = Math.round(
-        monthlyContribution * (Math.pow(1 + monthlyRate, months) - 1) / monthlyRate,
+        (monthlyContribution * (Math.pow(1 + monthlyRate, months) - 1)) / monthlyRate,
       );
     }
 

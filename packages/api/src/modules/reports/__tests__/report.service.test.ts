@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 // ---- Mock Redis --------------------------------------------------------------
 vi.mock('../../../config/redis.js', async () => {
@@ -25,11 +25,11 @@ vi.mock('../../holdings/integrations/finnhub.client.js', () => ({
 }));
 
 // ---- Imports after mocks -----------------------------------------------------
-import { TransactionModel } from '../../transactions/transaction.model.js';
 import { AccountModel } from '../../accounts/account.model.js';
+import { TransactionModel } from '../../transactions/transaction.model.js';
+import type { TransactionFilters } from '../../transactions/transaction.repository.js';
 import { UserModel } from '../../users/user.model.js';
 import { exportTransactionsCsv, generateMonthlyReport } from '../report.service.js';
-import type { TransactionFilters } from '../../transactions/transaction.repository.js';
 
 // ---- Test setup --------------------------------------------------------------
 

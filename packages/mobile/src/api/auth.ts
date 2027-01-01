@@ -25,28 +25,57 @@ interface LoginResponse {
   refreshToken: string;
 }
 
+/** With two-factor authentication on, the password only earns a short-lived token. */
+interface TwoFactorChallenge {
+  requiresTwoFactor: true;
+  tempToken: string;
+}
+
 interface RegisterRequest {
   email: string;
   password: string;
   name: string;
 }
 
-export const useLogin = () => {
+function useStartSession() {
   const { setUser, setTokens, setBiometricPassed } = useAuthStore();
   const queryClient = useQueryClient();
 
+  return async ({ user, accessToken, refreshToken }: LoginResponse) => {
+    setUser(user);
+    await setTokens(accessToken, refreshToken);
+    setBiometricPassed(true);
+    queryClient.invalidateQueries();
+  };
+}
+
+export const useLogin = (onTwoFactorRequired: (tempToken: string) => void) => {
+  const startSession = useStartSession();
+
   return useMutation({
     mutationFn: async (data: LoginRequest) => {
-      const response = await client.post<{ data: LoginResponse }>('/auth/login', data);
+      const response = await client.post<{ data: LoginResponse | TwoFactorChallenge }>(
+        '/auth/login',
+        data,
+      );
       return response.data.data;
     },
     onSuccess: async (data) => {
-      const { user, accessToken, refreshToken } = data;
-      setUser(user);
-      await setTokens(accessToken, refreshToken);
-      setBiometricPassed(true);
-      queryClient.invalidateQueries();
+      if ('requiresTwoFactor' in data) onTwoFactorRequired(data.tempToken);
+      else await startSession(data);
     },
+  });
+};
+
+export const useTwoFactorLogin = () => {
+  const startSession = useStartSession();
+
+  return useMutation({
+    mutationFn: async (data: { tempToken: string; totpCode: string }) => {
+      const response = await client.post<{ data: LoginResponse }>('/auth/2fa-login', data);
+      return response.data.data;
+    },
+    onSuccess: startSession,
   });
 };
 
@@ -72,7 +101,8 @@ export const useLogout = () => {
 
   return useMutation({
     mutationFn: async () => {
-      await client.post('/auth/logout');
+      const { refreshToken } = useAuthStore.getState();
+      await client.post('/auth/logout', { refreshToken });
     },
     onSuccess: async () => {
       queryClient.clear();

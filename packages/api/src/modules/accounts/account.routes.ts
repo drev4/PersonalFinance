@@ -1,7 +1,9 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../middlewares/authenticate.js';
+import { getNetWorth } from '../dashboard/dashboard.service.js';
 import {
+  getAccountById,
   getUserAccounts,
   createAccount,
   updateAccount,
@@ -9,7 +11,6 @@ import {
   archiveAccount,
   AccountError,
 } from './account.service.js';
-import { getNetWorth } from '../dashboard/dashboard.service.js';
 
 const AccountTypeEnum = z.enum([
   'checking',
@@ -59,10 +60,7 @@ const AdjustBalanceSchema = z.object({
   note: z.string().max(200).optional(),
 });
 
-function handleAccountError(
-  error: unknown,
-  reply: FastifyReply,
-): void | FastifyReply {
+function handleAccountError(error: unknown, reply: FastifyReply): void | FastifyReply {
   if (error instanceof AccountError) {
     return reply.status(error.statusCode).send({
       error: { code: error.code, message: error.message },
@@ -71,56 +69,30 @@ function handleAccountError(
   throw error;
 }
 
-export async function registerAccountRoutes(
-  fastify: FastifyInstance,
-): Promise<void> {
+export async function registerAccountRoutes(fastify: FastifyInstance): Promise<void> {
   // GET /accounts/net-worth  — must be before /:id to avoid param capture
-  fastify.get(
-    '/accounts/net-worth',
-    { preHandler: requireAuth },
-    async (request, reply) => {
-      const { userId } = request.user;
-      const summary = await getNetWorth(userId);
-      return reply.send({ data: summary });
-    },
-  );
+  fastify.get('/accounts/net-worth', { preHandler: requireAuth }, async (request, reply) => {
+    const { userId } = request.user;
+    const summary = await getNetWorth(userId);
+    return reply.send({ data: summary });
+  });
 
   // GET /accounts
-  fastify.get(
-    '/accounts',
-    { preHandler: requireAuth },
-    async (request, reply) => {
-      const { userId } = request.user;
-      const accounts = await getUserAccounts(userId);
-      return reply.send({ data: accounts });
-    },
-  );
+  fastify.get('/accounts', { preHandler: requireAuth }, async (request, reply) => {
+    const { userId } = request.user;
+    const accounts = await getUserAccounts(userId);
+    return reply.send({ data: accounts });
+  });
 
   // POST /accounts
-  fastify.post(
-    '/accounts',
-    { preHandler: requireAuth },
-    async (request, reply) => {
-      const { userId } = request.user;
-      const body = CreateAccountSchema.parse(request.body);
+  fastify.post('/accounts', { preHandler: requireAuth }, async (request, reply) => {
+    const { userId } = request.user;
+    const body = CreateAccountSchema.parse(request.body);
 
-      const account = await createAccount(userId, {
-        userId,
-        name: body.name,
-        type: body.type,
-        currency: body.currency,
-        initialBalance: body.initialBalance,
-        institution: body.institution ?? undefined,
-        notes: body.notes ?? undefined,
-        color: body.color ?? undefined,
-        icon: body.icon ?? undefined,
-        includedInNetWorth: body.includedInNetWorth ?? undefined,
-      } as any);
+    const account = await createAccount(userId, { ...body, userId });
 
-
-      return reply.status(201).send({ data: account });
-    },
-  );
+    return reply.status(201).send({ data: account });
+  });
 
   // GET /accounts/:id
   fastify.get(
@@ -130,7 +102,6 @@ export async function registerAccountRoutes(
       const { userId } = request.user;
       const { id } = request.params as { id: string };
 
-      const { getAccountById } = await import('./account.service.js');
       const account = await getAccountById(userId, id);
 
       if (account === null) {
@@ -153,7 +124,7 @@ export async function registerAccountRoutes(
       const body = UpdateAccountSchema.parse(request.body);
 
       try {
-        const account = await updateAccount(userId, id, body as any);
+        const account = await updateAccount(userId, id, body);
         return reply.send({ data: account });
       } catch (err) {
         return handleAccountError(err, reply);

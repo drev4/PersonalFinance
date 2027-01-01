@@ -1,9 +1,9 @@
 import cron from 'node-cron';
 import { scheduleNetWorthSnapshotJob } from './netWorthSnapshot.job.js';
-import { scheduleRecurringTransactionsJob } from './recurringTransactions.job.js';
-import { schedulePriceUpdateJobs } from './priceUpdate.job.js';
-import { startSyncWorker, schedulePeriodicBinanceSync } from './syncQueue.js';
 import { scheduleNotificationJobs } from './notifications.job.js';
+import { schedulePriceUpdateJobs } from './priceUpdate.job.js';
+import { scheduleRecurringTransactionsJob } from './recurringTransactions.job.js';
+import { startSyncWorker, schedulePeriodicBinanceSync } from './syncQueue.js';
 
 /**
  * Registers and starts all background cron jobs and BullMQ workers.

@@ -75,7 +75,7 @@ export function NotificationItem({
           handleClick();
         }
       }}
-      aria-label={`${notification.title}${notification.isRead ? '' : ' — no leida'}`}
+      aria-label={`${notification.title}${notification.isRead ? '' : ' — no leída'}`}
     >
       <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-gray-100">
         <NotificationIcon type={notification.type} />
@@ -98,7 +98,7 @@ export function NotificationItem({
 
       <div className="flex flex-shrink-0 flex-col items-end gap-1">
         {!notification.isRead && (
-          <span className="inline-block h-2 w-2 rounded-full bg-blue-500" aria-label="No leida" />
+          <span className="inline-block h-2 w-2 rounded-full bg-blue-500" aria-label="No leída" />
         )}
         {showMarkReadButton && !notification.isRead && (
           <button
@@ -108,9 +108,9 @@ export function NotificationItem({
               onMarkAsRead(notification._id);
             }}
             className="mt-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-medium text-primary-600 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-            aria-label={`Marcar como leida: ${notification.title}`}
+            aria-label={`Marcar como leída: ${notification.title}`}
           >
-            Marcar leida
+            Marcar leída
           </button>
         )}
       </div>

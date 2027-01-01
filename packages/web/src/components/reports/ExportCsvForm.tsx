@@ -134,10 +134,10 @@ export function ExportCsvForm(): React.ReactElement {
             name="categoryId"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Categoria (opcional)</FormLabel>
+                <FormLabel>Categoría (opcional)</FormLabel>
                 <FormControl>
                   <Select {...field}>
-                    <option value="">Todas las categorias</option>
+                    <option value="">Todas las categorías</option>
                     {categories?.map((category) => (
                       <option key={category._id} value={category._id}>
                         {category.name}

@@ -1,11 +1,11 @@
 import mongoose from 'mongoose';
-import { SimulationModel, type ISimulation, type SimulationType } from './simulation.model.js';
-import { calculateMortgage, calculateMixedMortgage } from './calculators/mortgage.calculator.js';
-import { calculateLoan } from './calculators/loan.calculator.js';
-import { calculateInvestment } from './calculators/investment.calculator.js';
 import { calculateEarlyRepayment } from './calculators/earlyRepayment.calculator.js';
+import { calculateInvestment } from './calculators/investment.calculator.js';
+import { calculateLoan } from './calculators/loan.calculator.js';
+import { calculateMortgage, calculateMixedMortgage } from './calculators/mortgage.calculator.js';
 import { calculateRetirement } from './calculators/retirement.calculator.js';
 import { generateSimulationPdf } from './pdf.generator.js';
+import { SimulationModel, type ISimulation, type SimulationType } from './simulation.model.js';
 import {
   MortgageSchema,
   MixedMortgageSchema,
@@ -30,7 +30,8 @@ export class SimulatorError extends Error {
 
 // ---- Result union type ------------------------------------------------------
 
-type SimulationResult = ReturnType<typeof calculateMortgage>
+type SimulationResult =
+  | ReturnType<typeof calculateMortgage>
   | ReturnType<typeof calculateLoan>
   | ReturnType<typeof calculateInvestment>
   | ReturnType<typeof calculateEarlyRepayment>
@@ -126,10 +127,7 @@ export async function getUserSimulations(
  * Returns a single simulation owned by the user.
  * Throws 404 if not found or not owned by the user.
  */
-export async function getSimulation(
-  userId: string,
-  simulationId: string,
-): Promise<ISimulation> {
+export async function getSimulation(userId: string, simulationId: string): Promise<ISimulation> {
   if (!mongoose.Types.ObjectId.isValid(simulationId)) {
     throw new SimulatorError('SIMULATION_NOT_FOUND', 'Simulation not found', 404);
   }
@@ -151,10 +149,7 @@ export async function getSimulation(
 /**
  * Hard-deletes a simulation owned by the user.
  */
-export async function deleteSimulation(
-  userId: string,
-  simulationId: string,
-): Promise<void> {
+export async function deleteSimulation(userId: string, simulationId: string): Promise<void> {
   if (!mongoose.Types.ObjectId.isValid(simulationId)) {
     throw new SimulatorError('SIMULATION_NOT_FOUND', 'Simulation not found', 404);
   }
@@ -172,10 +167,7 @@ export async function deleteSimulation(
 /**
  * Generates a PDF buffer for a saved simulation.
  */
-export async function generatePdf(
-  userId: string,
-  simulationId: string,
-): Promise<Buffer> {
+export async function generatePdf(userId: string, simulationId: string): Promise<Buffer> {
   const simulation = await getSimulation(userId, simulationId);
   return generateSimulationPdf(simulation);
 }

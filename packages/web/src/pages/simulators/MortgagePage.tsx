@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Download, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
@@ -16,7 +16,6 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { z } from 'zod';
-import { downloadSimulationPdf } from '../../api/simulators.api';
 import AmortizationTable from '../../components/simulators/AmortizationTable';
 import ResultsCard from '../../components/simulators/ResultsCard';
 import SaveSimulationDialog from '../../components/simulators/SaveSimulationDialog';
@@ -38,12 +37,12 @@ import type { MortgageResult, AmortizationRow } from '../../types/api';
 
 const schema = z
   .object({
-    principal: z.coerce.number().positive('Debe ser un valor positivo'),
-    annualRate: z.coerce.number().min(0.1, 'Min 0.1%').max(20, 'Max 20%'),
-    years: z.coerce.number().int().min(5, 'Min 5 anos').max(40, 'Max 40 anos'),
+    principal: z.coerce.number<number>().positive('Debe ser un valor positivo'),
+    annualRate: z.coerce.number<number>().min(0.1, 'Mínimo 0,1 %').max(20, 'Máximo 20 %'),
+    years: z.coerce.number<number>().int().min(5, 'Mínimo 5 años').max(40, 'Máximo 40 años'),
     isMixed: z.boolean(),
-    fixedYears: z.coerce.number().int().min(1).max(30).optional(),
-    variableRate: z.coerce.number().min(0.1).max(20).optional(),
+    fixedYears: z.coerce.number<number>().int().min(1).max(30).optional(),
+    variableRate: z.coerce.number<number>().min(0.1).max(20).optional(),
   })
   .refine(
     (d) => {
@@ -159,20 +158,6 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
     });
   }
 
-  async function handleDownloadPdf(): Promise<void> {
-    try {
-      const blob = await downloadSimulationPdf('preview');
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'hipoteca.pdf';
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      // PDF download requires a saved simulation ID
-    }
-  }
-
   return (
     <div className="flex flex-col gap-5">
       <ResultsCard metrics={metrics} />
@@ -286,15 +271,14 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
       <AmortizationTable schedule={result.schedule} />
 
       {/* Action buttons */}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => setSaveOpen(true)} variant="outline" className="gap-2">
           <Save className="h-4 w-4" aria-hidden="true" />
-          Guardar simulacion
+          Guardar simulación
         </Button>
-        <Button onClick={handleDownloadPdf} variant="outline" className="gap-2">
-          <Download className="h-4 w-4" aria-hidden="true" />
-          Descargar PDF
-        </Button>
+        <p className="text-xs text-gray-500">
+          Al guardarla podrás descargar el PDF desde Simulaciones guardadas.
+        </p>
       </div>
 
       <SaveSimulationDialog
@@ -355,13 +339,13 @@ export default function MortgagePage(): React.ReactElement {
 
   const formNode = (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
         <FormField
           control={form.control}
           name="principal"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Capital del prestamo (€)</FormLabel>
+              <FormLabel>Capital del préstamo (€)</FormLabel>
               <FormControl>
                 <Input type="number" min="1" step="1000" placeholder="200000" {...field} />
               </FormControl>
@@ -375,7 +359,7 @@ export default function MortgagePage(): React.ReactElement {
           name="annualRate"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Tipo de interes anual (%)</FormLabel>
+              <FormLabel>Tipo de interés anual (%)</FormLabel>
               <FormControl>
                 <Input type="number" min="0.1" max="20" step="0.05" placeholder="3.50" {...field} />
               </FormControl>
@@ -389,7 +373,7 @@ export default function MortgagePage(): React.ReactElement {
           name="years"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Plazo (anos)</FormLabel>
+              <FormLabel>Plazo (años)</FormLabel>
               <FormControl>
                 <Input type="number" min="5" max="40" step="1" placeholder="25" {...field} />
               </FormControl>
@@ -418,7 +402,7 @@ export default function MortgagePage(): React.ReactElement {
               name="fixedYears"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Anos en tramo fijo</FormLabel>
+                  <FormLabel>Años en tramo fijo</FormLabel>
                   <FormControl>
                     <Input type="number" min="1" max="30" step="1" placeholder="10" {...field} />
                   </FormControl>
@@ -472,7 +456,7 @@ export default function MortgagePage(): React.ReactElement {
   return (
     <SimulatorLayout
       title="Simulador de hipoteca"
-      description="Calcula cuota, intereses y tabla de amortizacion de tu hipoteca."
+      description="Calcula cuota, intereses y tabla de amortización de tu hipoteca."
       form={formNode}
       results={resultsNode}
       isLoading={mutation.isPending}

@@ -7,16 +7,18 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "lsof -ti:3001,5173 | xargs kill -9 2>/dev/null; pnpm --filter=api --filter=web --parallel run dev",
-    "dev:win": "powershell -Command \"@(3001,5173) | ForEach-Object { $p = (Get-NetTCPConnection -LocalPort $_ -ErrorAction SilentlyContinue).OwningProcess; if($p) { Stop-Process -Id $p -Force } }; pnpm --filter=api --filter=web --parallel run dev\"",
+    "dev": "lsof -ti:3001,5173 -sTCP:LISTEN | xargs kill -9 2>/dev/null; pnpm --filter=api --filter=web --parallel run dev",
+    "dev:win": "powershell -Command \"@(3001,5173) | ForEach-Object { $p = (Get-NetTCPConnection -LocalPort $_ -State Listen -ErrorAction SilentlyContinue).OwningProcess; if($p) { Stop-Process -Id $p -Force } }; pnpm --filter=api --filter=web --parallel run dev\"",
     "build": "pnpm --filter=./packages/** run build",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
-    "typecheck": "pnpm --filter=@finanzas/shared --filter=@finanzas/api --filter=@finanzas/web run typecheck",
-    "test": "vitest",
-    "prepare": "husky install",
-    "android": "expo run:android",
-    "ios": "expo run:ios"
+    "typecheck": "pnpm -r run typecheck",
+    "check:contract": "node scripts/check-api-contract.mjs",
+    "test": "pnpm --filter=api --filter=web run test",
+    "prepare": "husky",
+    "android": "pnpm --filter=mobile run android",
+    "ios": "pnpm --filter=mobile run ios",
+    "setup:dev": "bash scripts/setup-dev.sh"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^8.0.0",
