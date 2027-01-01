@@ -125,7 +125,7 @@ function Dropzone({ onFileSelected, fileName, onClear }: DropzoneProps): React.R
         <>
           <Upload className="mb-3 h-8 w-8 text-gray-400" aria-hidden="true" />
           <p className="text-sm font-medium text-gray-600">
-            Arrastra tu CSV aqui o{' '}
+            Arrastra tu CSV aquí o{' '}
             <span className="text-primary-600 underline">haz clic para seleccionar</span>
           </p>
           <p className="mt-1 text-xs text-gray-400">Solo archivos .csv</p>
@@ -297,7 +297,7 @@ export default function ImportCsvDialog({
                 <strong>eToro</strong> — Exporta desde Portafolio &rsaquo; Extracto de cuenta
               </li>
               <li>
-                <strong>Generico</strong> — Columnas: symbol, quantity, averageBuyPrice, assetType
+                <strong>Genérico</strong> — Columnas: symbol, quantity, averageBuyPrice, assetType
               </li>
             </ul>
           </div>
@@ -323,7 +323,7 @@ export default function ImportCsvDialog({
             )}
             {!accountsLoading && investmentAccounts.length === 0 && (
               <p className="text-xs text-amber-600">
-                No tienes cuentas de tipo Cripto o Inversion. Crea una primero.
+                No tienes cuentas de tipo Cripto o Inversión. Crea una primero.
               </p>
             )}
           </div>

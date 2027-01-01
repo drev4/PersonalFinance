@@ -77,7 +77,7 @@ export default function QuickStatsRow(): React.ReactElement {
     <div
       className="grid grid-cols-2 gap-3 lg:grid-cols-4"
       role="region"
-      aria-label="Estadisticas rapidas del mes"
+      aria-label="Estadísticas rápidas del mes"
     >
       <StatCard
         label="Ingresos del mes"

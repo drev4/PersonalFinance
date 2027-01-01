@@ -37,9 +37,7 @@ export function EmptyState({
         </div>
       )}
       <h3 className="mb-1 text-base font-semibold text-gray-700">{title}</h3>
-      {description && (
-        <p className="mb-6 max-w-sm text-sm text-gray-500">{description}</p>
-      )}
+      {description && <p className="mb-6 max-w-sm text-sm text-gray-500">{description}</p>}
       {action && (
         <Button onClick={action.onClick} size="sm">
           {action.label}

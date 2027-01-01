@@ -18,7 +18,7 @@ export function Amount({
 }: AmountProps): React.ReactElement {
   const abs = Math.abs(value / 100);
   const int = Math.trunc(abs).toLocaleString('es-ES');
-  const dec = (abs - Math.trunc(abs)).toFixed(2).slice(1); // ",XX"
+  const dec = (abs - Math.trunc(abs)).toFixed(2).slice(1).replace('.', ','); // ",XX"
   const prefix = sign ? (value > 0 ? '+' : value < 0 ? '−' : '') : '';
 
   return (

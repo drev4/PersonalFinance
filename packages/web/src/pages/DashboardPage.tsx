@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRight, PiggyBank } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -20,9 +20,25 @@ import {
 } from '../hooks/useDashboard';
 import { useGoals } from '../hooks/useGoals';
 import { useTransactions } from '../hooks/useTransactions';
-import { formatDate } from '../lib/formatters';
+import {
+  formatDate,
+  getAccountTypeLabel,
+  getSignedAmount,
+  isLiabilityType,
+} from '../lib/formatters';
+import { getIcon } from '../lib/icons';
 import { useAuthStore } from '../stores/authStore';
-import type { CashflowMonth } from '../types/api';
+import type { Account, CashflowMonth } from '../types/api';
+
+function getNetBalance(account: Account): number {
+  return isLiabilityType(account.type) ? -Math.abs(account.currentBalance) : account.currentBalance;
+}
+
+function getGreeting(hour = new Date().getHours()): string {
+  if (hour >= 6 && hour < 13) return 'Buenos días';
+  if (hour >= 13 && hour < 21) return 'Buenas tardes';
+  return 'Buenas noches';
+}
 
 // ─── Mini bar chart ───────────────────────────────────────────────────────────
 
@@ -137,7 +153,7 @@ export default function DashboardPage(): React.ReactElement {
       style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
     >
       <TopBar
-        title={`Buenos días, ${firstName}`}
+        title={`${getGreeting()}, ${firstName}`}
         subtitle={capitalised}
         action={
           <button
@@ -162,7 +178,7 @@ export default function DashboardPage(): React.ReactElement {
         }
       />
 
-      <div style={{ padding: '28px 40px 60px', overflow: 'auto', flex: 1 }}>
+      <div className="flex-1 px-4 pb-16 pt-7 sm:px-10">
         <div className="web-grid-21">
           {/* ── Left column ── */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -370,7 +386,7 @@ export default function DashboardPage(): React.ReactElement {
                             {formatDate(tx.date)}
                           </span>
                           <Amount
-                            value={tx.amount}
+                            value={getSignedAmount(tx)}
                             size={14}
                             sign
                             color={isIncome ? 'var(--accent)' : 'var(--text)'}
@@ -405,18 +421,18 @@ export default function DashboardPage(): React.ReactElement {
                         fontSize: 12,
                         color: 'var(--text-3)',
                         marginBottom: 4,
-                        textTransform: 'capitalize',
                       }}
                     >
-                      {account.type}
+                      {getAccountTypeLabel(account.type)}
                     </div>
                     <div style={{ fontSize: 14, marginBottom: 6, color: 'var(--text)' }}>
                       {account.name}
                     </div>
                     <Amount
-                      value={account.currentBalance}
+                      value={getNetBalance(account)}
                       size={20}
-                      color={account.currentBalance < 0 ? 'var(--negative)' : 'var(--text)'}
+                      sign={getNetBalance(account) < 0}
+                      color={getNetBalance(account) < 0 ? 'var(--negative)' : 'var(--text)'}
                     />
                   </div>
                 ))}
@@ -436,6 +452,7 @@ export default function DashboardPage(): React.ReactElement {
                 </SectionLabel>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {activeGoals.map((goal) => {
+                    const GoalIcon = getIcon(goal.icon, PiggyBank);
                     const pct =
                       goal.targetAmount > 0
                         ? Math.min(1, goal.currentAmount / goal.targetAmount)
@@ -472,7 +489,7 @@ export default function DashboardPage(): React.ReactElement {
                                 flexShrink: 0,
                               }}
                             >
-                              {goal.icon}
+                              <GoalIcon size={16} color={goal.color} aria-hidden="true" />
                             </span>
                           )}
                           <span

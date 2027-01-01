@@ -6,24 +6,23 @@ export async function getNotifications(params?: {
   page?: number;
   limit?: number;
 }): Promise<PaginatedResponse<AppNotification>> {
-  const response = await apiClient.get<{ data: PaginatedResponse<AppNotification> }>(
-    '/notifications',
-    { params },
-  );
-  return response.data.data;
+  const response = await apiClient.get<PaginatedResponse<AppNotification>>('/notifications', {
+    params,
+  });
+  return response.data;
 }
 
 export async function getUnreadCount(): Promise<UnreadCount> {
-  const response = await apiClient.get<{ data: UnreadCount }>('/notifications/unread-count');
-  return response.data.data;
+  const response = await apiClient.get<UnreadCount>('/notifications/unread-count');
+  return response.data;
 }
 
 export async function markAsRead(ids: string[]): Promise<void> {
-  await apiClient.patch('/notifications/mark-read', { ids });
+  await Promise.all(ids.map((id) => apiClient.patch(`/notifications/${id}/read`)));
 }
 
 export async function markAllAsRead(): Promise<void> {
-  await apiClient.patch('/notifications/mark-all-read');
+  await apiClient.patch('/notifications/read-all');
 }
 
 export async function deleteReadNotifications(): Promise<void> {

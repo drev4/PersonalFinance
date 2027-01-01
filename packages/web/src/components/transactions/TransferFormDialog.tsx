@@ -24,14 +24,14 @@ const transferSchema = z
     fromAccountId: z.string().min(1, 'Selecciona la cuenta origen'),
     toAccountId: z.string().min(1, 'Selecciona la cuenta destino'),
     amount: z.coerce
-      .number({ message: 'Ingresa un importe valido' })
+      .number<number>({ message: 'Ingresa un importe válido' })
       .positive('El importe debe ser positivo'),
     exchangeRate: z.coerce
-      .number({ message: 'Ingresa un tipo de cambio valido' })
+      .number<number>({ message: 'Ingresa un tipo de cambio válido' })
       .positive('El tipo de cambio debe ser positivo')
       .optional(),
     date: z.string().min(1, 'La fecha es obligatoria'),
-    description: z.string().min(1, 'La descripcion es obligatoria'),
+    description: z.string().min(1, 'La descripción es obligatoria'),
   })
   .refine((data) => data.fromAccountId !== data.toAccountId, {
     message: 'Las cuentas origen y destino no pueden ser la misma',
@@ -114,7 +114,7 @@ export function TransferFormDialog({
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {/* From account */}
             <FormField
               control={form.control}
@@ -241,7 +241,7 @@ export function TransferFormDialog({
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Descripcion *</FormLabel>
+                  <FormLabel>Descripción *</FormLabel>
                   <FormControl>
                     <Input placeholder="Ej: Transferencia mensual" {...field} />
                   </FormControl>

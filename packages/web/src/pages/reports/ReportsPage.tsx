@@ -96,21 +96,21 @@ function AnnualReportSection(): React.ReactElement {
       <CardHeader className="pb-4">
         <CardTitle className="text-lg">Informe anual</CardTitle>
         <CardDescription>
-          Descarga el resumen completo de tus finanzas de un ano en formato PDF.
+          Descarga el resumen completo de tus finanzas de un año en formato PDF.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
           <div className="space-y-1.5">
             <label htmlFor="year-select" className="block text-sm font-medium text-gray-700">
-              Seleccionar ano
+              Seleccionar año
             </label>
             <Select
               id="year-select"
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
               className="w-40"
-              aria-label="Seleccionar ano del informe"
+              aria-label="Seleccionar año del informe"
             >
               {yearOptions.map((year) => (
                 <option key={year} value={year}>
@@ -166,7 +166,7 @@ export default function ReportsPage(): React.ReactElement {
               className="mb-4 text-sm"
               style={{ color: 'var(--text-3)' }}
             >
-              Descarga el informe PDF de cualquier mes del ano {currentYear}.
+              Descarga el informe PDF de cualquier mes del año {currentYear}.
             </p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {MONTHS.map((month) => (

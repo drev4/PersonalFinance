@@ -801,13 +801,15 @@ export async function exportTransactionsCsv(
     const account = escapeField(accountDoc?.name ?? '');
 
     const typeLabel =
-      tx.type === 'income'
-        ? 'Ingreso'
-        : tx.type === 'expense'
-          ? 'Gasto'
-          : tx.type === 'transfer'
-            ? 'Transferencia'
-            : 'Ajuste';
+      tx.type === 'transfer'
+        ? 'Transferencia enviada'
+        : tx.transferToAccountId // the receiving leg is stored as income
+          ? 'Transferencia recibida'
+          : tx.type === 'income'
+            ? 'Ingreso'
+            : tx.type === 'expense'
+              ? 'Gasto'
+              : 'Ajuste';
 
     const amount = (tx.amount / 100).toFixed(2);
     const currency = tx.currency;

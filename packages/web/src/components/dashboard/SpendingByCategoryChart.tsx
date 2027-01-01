@@ -97,7 +97,7 @@ export default function SpendingByCategoryChart(): React.ReactElement {
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <CardTitle className="text-base font-semibold text-gray-600">
-            Gastos por categoria
+            Gastos por categoría
           </CardTitle>
 
           {/* Month navigator */}
@@ -190,7 +190,7 @@ export default function SpendingByCategoryChart(): React.ReactElement {
             </div>
 
             {/* Legend */}
-            <ul className="flex-1 space-y-1.5" aria-label="Leyenda de gastos por categoria">
+            <ul className="flex-1 space-y-1.5" aria-label="Leyenda de gastos por categoría">
               {data.map((item) => (
                 <li
                   key={item.categoryId}

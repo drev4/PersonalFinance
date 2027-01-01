@@ -118,12 +118,12 @@ export default function TopHoldingsWidget(): React.ReactElement {
           <div className="flex flex-1 items-center justify-center py-8 text-center">
             <div className="flex flex-col items-center gap-2">
               <TrendingUp className="h-8 w-8 text-gray-300" aria-hidden="true" />
-              <p className="text-sm text-gray-400">No hay inversiones todavia.</p>
+              <p className="text-sm text-gray-400">No hay inversiones todavía.</p>
               <Link
                 to="/holdings"
                 className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline"
               >
-                Anadir posicion
+                Añadir posición
               </Link>
             </div>
           </div>

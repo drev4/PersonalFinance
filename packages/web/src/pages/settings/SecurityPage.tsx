@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, KeyRound, ShieldCheck, ShieldOff } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
@@ -29,7 +30,9 @@ import {
   FormMessage,
 } from '../../components/ui/form';
 import { Input } from '../../components/ui/input';
+import { getApiErrorMessage } from '../../lib/apiError';
 import { useAuthStore } from '../../stores/authStore';
+import { useUiStore } from '../../stores/uiStore';
 
 // ─── Password schema ───────────────────────────────────────────────────────────
 
@@ -60,11 +63,13 @@ export default function SecurityPage(): React.ReactElement {
   const user = useAuthStore((state) => state.user);
   const setAuth = useAuthStore((state) => state.setAuth);
   const accessToken = useAuthStore((state) => state.accessToken);
+  const clearAuth = useAuthStore((state) => state.clearAuth);
+  const queryClient = useQueryClient();
+  const setLoginNotice = useUiStore((state) => state.setLoginNotice);
 
   // ── Password state ──
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
-  const [passwordSaved, setPasswordSaved] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const form = useForm<PasswordFormValues>({
@@ -76,16 +81,15 @@ export default function SecurityPage(): React.ReactElement {
     setPasswordError(null);
     try {
       await changePassword(values.currentPassword, values.newPassword);
-      form.reset();
-      setPasswordSaved(true);
-      setTimeout(() => setPasswordSaved(false), 3000);
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error && err.message.includes('INVALID_PASSWORD')
-          ? 'La contraseña actual es incorrecta.'
-          : 'No se pudo cambiar la contraseña. Intenta de nuevo.';
-      setPasswordError(msg);
+      setPasswordError(getApiErrorMessage(err));
+      return;
     }
+    // The server has just revoked every session, this one included.
+    // ProtectedRoute takes it from here.
+    setLoginNotice('Contraseña actualizada. Inicia sesión con la nueva.');
+    clearAuth();
+    queryClient.clear();
   }
 
   // ── 2FA state ──
@@ -104,8 +108,8 @@ export default function SecurityPage(): React.ReactElement {
       setSetupData(data);
       setTotpCode('');
       setTwoFactorStep('setup');
-    } catch {
-      setTwoFactorError('No se pudo iniciar la configuración. Intenta de nuevo.');
+    } catch (err: unknown) {
+      setTwoFactorError(getApiErrorMessage(err));
     } finally {
       setTwoFactorLoading(false);
     }
@@ -120,8 +124,8 @@ export default function SecurityPage(): React.ReactElement {
       setTwoFactorStep('idle');
       setSetupData(null);
       setTotpCode('');
-    } catch {
-      setTwoFactorError('Código inválido o expirado. Intenta de nuevo.');
+    } catch (err: unknown) {
+      setTwoFactorError(getApiErrorMessage(err));
     } finally {
       setTwoFactorLoading(false);
     }
@@ -135,8 +139,8 @@ export default function SecurityPage(): React.ReactElement {
       if (accessToken && user) setAuth({ ...user, twoFactorEnabled: false }, accessToken);
       setTwoFactorStep('idle');
       setDisablePassword('');
-    } catch {
-      setTwoFactorError('Contraseña incorrecta o error al desactivar 2FA.');
+    } catch (err: unknown) {
+      setTwoFactorError(getApiErrorMessage(err));
     } finally {
       setTwoFactorLoading(false);
     }
@@ -160,7 +164,8 @@ export default function SecurityPage(): React.ReactElement {
             <CardTitle className="text-base">Cambiar contraseña</CardTitle>
           </div>
           <CardDescription>
-            Elige una contraseña segura que no uses en otros sitios.
+            Elige una contraseña segura que no uses en otros sitios. Al cambiarla se cerrará la
+            sesión en todos tus dispositivos.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -267,11 +272,6 @@ export default function SecurityPage(): React.ReactElement {
                 <Button type="submit" disabled={form.formState.isSubmitting}>
                   {form.formState.isSubmitting ? 'Guardando...' : 'Cambiar contraseña'}
                 </Button>
-                {passwordSaved && (
-                  <p className="text-sm text-green-600 font-medium" role="status">
-                    Contraseña actualizada
-                  </p>
-                )}
                 {passwordError && (
                   <p className="text-sm text-red-600" role="alert">
                     {passwordError}

@@ -720,7 +720,9 @@ export default function RecurringPage(): React.ReactElement {
     (t) => t.recurring.endDate != null && new Date(t.recurring.endDate) < new Date(),
   );
 
-  function rowProps(tx: RecurringTransaction) {
+  function rowProps(
+    tx: RecurringTransaction,
+  ): Pick<RecurringRowProps, 'accountName' | 'categoryName' | 'categoryColor'> {
     const account = accountMap.get(tx.accountId);
     const category = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined;
     return {
@@ -733,7 +735,7 @@ export default function RecurringPage(): React.ReactElement {
   return (
     <div className="mx-auto max-w-2xl space-y-6 p-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-100">
             <RepeatIcon className="h-5 w-5 text-primary-600" aria-hidden="true" />

@@ -9,7 +9,7 @@ import {
   useTriggerSync,
   useDisconnectIntegration,
 } from '../../hooks/useIntegrations';
-import type { IntegrationProvider } from '../../types/api';
+import type { IntegrationProvider, IntegrationStatus } from '../../types/api';
 
 // ─── Provider definitions (static metadata) ──────────────────────────────────
 
@@ -62,7 +62,7 @@ export default function IntegrationsPage(): React.ReactElement {
   const syncMutation = useTriggerSync();
   const disconnectMutation = useDisconnectIntegration();
 
-  function getStatus(provider: IntegrationProvider | null) {
+  function getStatus(provider: IntegrationProvider | null): IntegrationStatus | undefined {
     if (!provider || !integrations) return undefined;
     return integrations.find((s) => s.provider === provider);
   }
@@ -84,14 +84,14 @@ export default function IntegrationsPage(): React.ReactElement {
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900">Integraciones</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Conecta tus exchanges y brokers para sincronizar tu portfolio automaticamente.
+          Conecta tus exchanges y brokers para sincronizar tu portfolio automáticamente.
         </p>
       </div>
 
       {/* Error state */}
       {isError && (
         <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          No se pudo cargar el estado de las integraciones. Recarga la pagina para reintentar.
+          No se pudo cargar el estado de las integraciones. Recarga la página para reintentar.
         </div>
       )}
 

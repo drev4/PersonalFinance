@@ -402,7 +402,7 @@ export default function CategoryRulesPage(): React.ReactElement {
             </p>
           </div>
         </div>
-        <Button onClick={openCreate} className="gap-2">
+        <Button onClick={openCreate} className="shrink-0 gap-2">
           <Plus className="h-4 w-4" aria-hidden="true" />
           Nueva regla
         </Button>

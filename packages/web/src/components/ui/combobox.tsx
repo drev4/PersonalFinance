@@ -141,7 +141,7 @@ export function Combobox({
               onKeyDown={handleKeyDown}
               placeholder="Escribe para buscar..."
               className="flex-1 bg-transparent text-sm outline-none placeholder:text-gray-400"
-              aria-label="Buscar opcion"
+              aria-label="Buscar opción"
             />
           </div>
 

@@ -1,24 +1,26 @@
-import { Search, Bell } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type React from 'react';
 import type { ReactNode } from 'react';
+import { useUiStore } from '../../stores/uiStore';
+import { NotificationBell } from '../notifications/NotificationBell';
 
 interface TopBarProps {
   title: string;
   subtitle?: string;
   action?: ReactNode;
-  onSearch?: () => void;
 }
 
-export function TopBar({ title, subtitle, action, onSearch }: TopBarProps): React.ReactElement {
+export function TopBar({ title, subtitle, action }: TopBarProps): React.ReactElement {
+  const openPalette = useUiStore((s) => s.openPalette);
+
   return (
     <div
-      className="flex items-end justify-between gap-4 flex-wrap"
+      className="flex flex-wrap items-end justify-between gap-4 px-4 pb-5 pt-6 sm:px-10 sm:pb-6 sm:pt-8"
       style={{
-        padding: '32px 40px 24px',
         borderBottom: '0.5px solid var(--hairline)',
       }}
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[min(100%,14rem)] flex-1">
         {subtitle && (
           <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 4 }}>{subtitle}</div>
         )}
@@ -29,17 +31,16 @@ export function TopBar({ title, subtitle, action, onSearch }: TopBarProps): Reac
             letterSpacing: '-0.02em',
             margin: 0,
             color: 'var(--text)',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
+            overflowWrap: 'anywhere',
           }}
         >
           {title}
         </h1>
       </div>
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex max-w-full flex-wrap items-center gap-2.5">
         <button
-          onClick={onSearch}
+          type="button"
+          onClick={openPalette}
           className="web-search-pill flex items-center gap-2.5"
           style={{
             background: 'var(--surface)',
@@ -66,34 +67,10 @@ export function TopBar({ title, subtitle, action, onSearch }: TopBarProps): Reac
             ⌘K
           </kbd>
         </button>
-        <button
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 10,
-            background: 'var(--surface)',
-            border: '0.5px solid var(--hairline)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--text-3)',
-            cursor: 'pointer',
-            position: 'relative',
-          }}
-        >
-          <Bell size={16} />
-          <span
-            style={{
-              position: 'absolute',
-              top: 8,
-              right: 8,
-              width: 7,
-              height: 7,
-              borderRadius: '50%',
-              background: 'var(--accent)',
-            }}
-          />
-        </button>
+        {/* On small screens the layout header already has search and the bell */}
+        <div className="hidden lg:block">
+          <NotificationBell />
+        </div>
         {action}
       </div>
     </div>

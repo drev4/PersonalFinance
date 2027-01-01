@@ -250,8 +250,8 @@ function CalendarGrid({
                   isCurrent
                     ? 'bg-primary-600 text-white'
                     : inMonth
-                    ? 'text-gray-800'
-                    : 'text-gray-300',
+                      ? 'text-gray-800'
+                      : 'text-gray-300',
                 ].join(' ')}
               >
                 {format(day, 'd')}
@@ -322,12 +322,12 @@ export default function CalendarPage(): React.ReactElement {
     return txByDate.get(key) ?? [];
   }, [selectedDay, txByDate]);
 
-  function prevMonth() {
+  function prevMonth(): void {
     setDisplayMonth((m) => subMonths(m, 1));
     setSelectedDay(null);
   }
 
-  function nextMonth() {
+  function nextMonth(): void {
     setDisplayMonth((m) => addMonths(m, 1));
     setSelectedDay(null);
   }

@@ -139,7 +139,7 @@ export function BudgetDetailDialog({
 
               {/* Items */}
               <div>
-                <h4 className="mb-3 text-sm font-semibold text-gray-700">Desglose por categoria</h4>
+                <h4 className="mb-3 text-sm font-semibold text-gray-700">Desglose por categoría</h4>
                 <div className="space-y-4">
                   {progress.items.map((item) => (
                     <div key={item.categoryId}>

@@ -35,8 +35,8 @@ const profileSchema = z.object({
   name: z.string().min(1, 'El nombre es requerido').max(100),
   baseCurrency: z
     .string()
-    .length(3, 'Debe ser un codigo de 3 letras (ej: EUR, USD)')
-    .regex(/^[A-Z]{3}$/, 'Solo letras mayusculas (ej: EUR, USD)'),
+    .length(3, 'Debe ser un código de 3 letras (ej: EUR, USD)')
+    .regex(/^[A-Z]{3}$/, 'Solo letras mayúsculas (ej: EUR, USD)'),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -176,7 +176,7 @@ export default function ProfilePage(): React.ReactElement {
           <CardHeader>
             <div className="flex items-center gap-2">
               <User className="h-5 w-5 text-gray-500" aria-hidden="true" />
-              <CardTitle className="text-base">Informacion personal</CardTitle>
+              <CardTitle className="text-base">Información personal</CardTitle>
             </div>
             <CardDescription>Actualiza tu nombre y moneda base.</CardDescription>
           </CardHeader>
@@ -200,15 +200,15 @@ export default function ProfilePage(): React.ReactElement {
 
                 {/* Email — read-only */}
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium text-gray-700">Correo electronico</label>
+                  <label className="text-sm font-medium text-gray-700">Correo electrónico</label>
                   <Input
                     value={user?.email ?? ''}
                     readOnly
                     disabled
                     className="bg-gray-50 text-gray-500"
-                    aria-label="Correo electronico (no editable)"
+                    aria-label="Correo electrónico (no editable)"
                   />
-                  <p className="text-xs text-gray-400">El correo no se puede cambiar desde aqui.</p>
+                  <p className="text-xs text-gray-400">El correo no se puede cambiar desde aquí.</p>
                 </div>
 
                 {/* Base currency */}

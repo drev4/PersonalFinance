@@ -47,7 +47,7 @@ const PRESET_COLORS = [
 ];
 
 const accountFormSchema = z.object({
-  name: z.string().min(1, 'El nombre es obligatorio').max(100, 'Maximo 100 caracteres'),
+  name: z.string().min(1, 'El nombre es obligatorio').max(100, 'Máximo 100 caracteres'),
   type: z.enum([
     'checking',
     'savings',
@@ -61,9 +61,9 @@ const accountFormSchema = z.object({
     'investment',
     'other',
   ]),
-  currency: z.string().length(3, 'Selecciona una divisa valida'),
+  currency: z.string().length(3, 'Selecciona una divisa válida'),
   initialBalance: z
-    .number({ error: 'Ingresa un numero valido' })
+    .number({ error: 'Ingresa un número válido' })
     .min(0, 'El saldo no puede ser negativo'),
   institution: z.string().optional(),
   notes: z.string().optional(),
@@ -169,7 +169,7 @@ export function AccountFormDialog({
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {/* Name */}
             <FormField
               control={form.control}
@@ -178,7 +178,7 @@ export function AccountFormDialog({
                 <FormItem>
                   <FormLabel>Nombre *</FormLabel>
                   <FormControl>
-                    <Input placeholder="Ej: Cuenta nomina BBVA" {...field} />
+                    <Input placeholder="Ej: Cuenta nómina BBVA" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

@@ -59,19 +59,16 @@ export async function deleteTransaction(id: string): Promise<void> {
   await apiClient.delete(`/transactions/${id}`);
 }
 
-export async function getSpendingByCategory(
-  from: string,
-  to: string,
-): Promise<CategorySpending[]> {
+export async function getSpendingByCategory(from: string, to: string): Promise<CategorySpending[]> {
   const response = await apiClient.get<{ data: CategorySpending[] }>(
-    '/transactions/spending-by-category',
+    '/transactions/stats/spending-by-category',
     { params: { from, to } },
   );
   return response.data.data;
 }
 
 export async function getCashflow(months: number): Promise<CashflowData[]> {
-  const response = await apiClient.get<{ data: CashflowData[] }>('/transactions/cashflow', {
+  const response = await apiClient.get<{ data: CashflowData[] }>('/transactions/stats/cashflow', {
     params: { months },
   });
   return response.data.data;

@@ -113,8 +113,8 @@ export default function NetWorthCard({
             {view === 'neto'
               ? 'Patrimonio neto'
               : view === 'activos'
-              ? 'Activos totales'
-              : 'Pasivos totales'}
+                ? 'Activos totales'
+                : 'Pasivos totales'}
           </p>
           <div className="flex gap-0.5 rounded-full bg-gray-100 p-0.5">
             {(Object.keys(VIEW_LABELS) as NetWorthView[]).map((v) => (

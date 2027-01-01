@@ -28,9 +28,7 @@ export default function SimulatorLayout({
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         {/* Left column — form (40%) */}
         <div className="w-full lg:w-[40%] lg:flex-shrink-0">
-          <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-            {form}
-          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">{form}</div>
         </div>
 
         {/* Right column — results (60%) */}

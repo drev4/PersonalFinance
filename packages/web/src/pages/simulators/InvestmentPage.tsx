@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronDown, ChevronUp, Download, Save } from 'lucide-react';
+import { ChevronDown, ChevronUp, Save } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
@@ -15,7 +15,6 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { z } from 'zod';
-import { downloadSimulationPdf } from '../../api/simulators.api';
 import ResultsCard from '../../components/simulators/ResultsCard';
 import SaveSimulationDialog from '../../components/simulators/SaveSimulationDialog';
 import SimulatorLayout from '../../components/simulators/SimulatorLayout';
@@ -36,11 +35,11 @@ import type { InvestmentResult, InvestmentScenario, YearlyProjection } from '../
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
 const schema = z.object({
-  initialAmount: z.coerce.number().min(0, 'Debe ser 0 o mayor'),
-  monthlyContribution: z.coerce.number().min(0, 'Debe ser 0 o mayor'),
-  annualReturn: z.coerce.number().min(0.1, 'Min 0.1%').max(20, 'Max 20%'),
-  years: z.coerce.number().int().min(1, 'Min 1 ano').max(50, 'Max 50 anos'),
-  inflationRate: z.coerce.number().min(0).max(20),
+  initialAmount: z.coerce.number<number>().min(0, 'Debe ser 0 o mayor'),
+  monthlyContribution: z.coerce.number<number>().min(0, 'Debe ser 0 o mayor'),
+  annualReturn: z.coerce.number<number>().min(0.1, 'Min 0.1%').max(20, 'Max 20%'),
+  years: z.coerce.number<number>().int().min(1, 'Min 1 año').max(50, 'Max 50 años'),
+  inflationRate: z.coerce.number<number>().min(0).max(20),
   showRealValue: z.boolean(),
 });
 
@@ -154,7 +153,7 @@ function ScenariosTable({
           </tr>
           {showRealValue && (
             <tr>
-              <td className="px-4 py-3 text-gray-600">Valor real (inflacion)</td>
+              <td className="px-4 py-3 text-gray-600">Valor real (inflación)</td>
               {cols.map((c) => (
                 <td key={c.key} className="px-4 py-3 text-right text-orange-600">
                   {getScenario(c.key).realFinalValue !== undefined
@@ -185,7 +184,7 @@ function AnnualProjectionTable({
   return (
     <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-        <h3 className="text-sm font-semibold text-gray-900">Proyeccion anual</h3>
+        <h3 className="text-sm font-semibold text-gray-900">Proyección anual</h3>
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
@@ -197,7 +196,7 @@ function AnnualProjectionTable({
             </>
           ) : (
             <>
-              Ver todos ({projection.length} anos){' '}
+              Ver todos ({projection.length} años){' '}
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </>
           )}
@@ -208,7 +207,7 @@ function AnnualProjectionTable({
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50">
               <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
-                Ano
+                Año
               </th>
               <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-blue-500">
                 Aportado
@@ -255,7 +254,7 @@ function EmptyResults(): React.ReactElement {
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white py-16 text-center shadow-sm">
       <p className="text-sm text-gray-400">
-        Rellena el formulario y pulsa &quot;Calcular&quot; para ver la proyeccion.
+        Rellena el formulario y pulsa &quot;Calcular&quot; para ver la proyección.
       </p>
     </div>
   );
@@ -280,7 +279,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
       color: 'text-primary-700',
     },
     {
-      label: showRealValue ? 'Valor real (inflacion)' : 'Total rendimientos',
+      label: showRealValue ? 'Valor real (inflación)' : 'Total rendimientos',
       value: showRealValue ? formatEur(result.realFinalValue!) : formatEur(result.totalReturns),
       color: showRealValue ? 'text-orange-600' : 'text-green-600',
     },
@@ -288,27 +287,13 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
     { label: 'Total rendimientos', value: formatEur(result.totalReturns), color: 'text-green-600' },
   ];
 
-  async function handleDownloadPdf(): Promise<void> {
-    try {
-      const blob = await downloadSimulationPdf('preview');
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'inversion.pdf';
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      // needs saved ID
-    }
-  }
-
   return (
     <div className="flex flex-col gap-5">
       <ResultsCard metrics={metrics} />
 
       {/* Stacked area chart */}
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <h3 className="mb-3 text-sm font-semibold text-gray-900">Evolucion del patrimonio</h3>
+        <h3 className="mb-3 text-sm font-semibold text-gray-900">Evolución del patrimonio</h3>
         <ResponsiveContainer width="100%" height={240}>
           <ComposedChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <defs>
@@ -327,7 +312,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
               tick={{ fontSize: 11, fill: '#9ca3af' }}
               tickLine={false}
               label={{
-                value: 'Ano',
+                value: 'Año',
                 position: 'insideBottom',
                 offset: -2,
                 fontSize: 11,
@@ -343,7 +328,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
             />
             <Tooltip
               formatter={(value: number, name: string) => [formatEur(value * 100), name]}
-              labelFormatter={(label: number) => `Ano ${label}`}
+              labelFormatter={(label: number) => `Año ${label}`}
               contentStyle={{ fontSize: 12, borderRadius: 8 }}
             />
             <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
@@ -394,15 +379,14 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
 
       <AnnualProjectionTable projection={result.annualProjection} showRealValue={showRealValue} />
 
-      <div className="flex gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => setSaveOpen(true)} variant="outline" className="gap-2">
           <Save className="h-4 w-4" aria-hidden="true" />
-          Guardar simulacion
+          Guardar simulación
         </Button>
-        <Button onClick={handleDownloadPdf} variant="outline" className="gap-2">
-          <Download className="h-4 w-4" aria-hidden="true" />
-          Descargar PDF
-        </Button>
+        <p className="text-xs text-gray-500">
+          Al guardarla podrás descargar el PDF desde Simulaciones guardadas.
+        </p>
       </div>
 
       <SaveSimulationDialog
@@ -459,7 +443,7 @@ export default function InvestmentPage(): React.ReactElement {
 
   const formNode = (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
         <FormField
           control={form.control}
           name="initialAmount"
@@ -479,11 +463,11 @@ export default function InvestmentPage(): React.ReactElement {
           name="monthlyContribution"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Aportacion mensual (€)</FormLabel>
+              <FormLabel>Aportación mensual (€)</FormLabel>
               <FormControl>
                 <Input type="number" min="0" step="50" placeholder="200" {...field} />
               </FormControl>
-              <FormDescription>Puede ser 0 si no tienes aportaciones periodicas.</FormDescription>
+              <FormDescription>Puede ser 0 si no tienes aportaciones periódicas.</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -508,7 +492,7 @@ export default function InvestmentPage(): React.ReactElement {
           name="years"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Horizonte temporal (anos)</FormLabel>
+              <FormLabel>Horizonte temporal (años)</FormLabel>
               <FormControl>
                 <Input type="number" min="1" max="50" step="1" placeholder="20" {...field} />
               </FormControl>
@@ -528,7 +512,7 @@ export default function InvestmentPage(): React.ReactElement {
             htmlFor="showRealValue"
             className="cursor-pointer text-sm font-medium text-gray-700"
           >
-            Mostrar valor real ajustado por inflacion
+            Mostrar valor real ajustado por inflación
           </label>
         </div>
 
@@ -538,7 +522,7 @@ export default function InvestmentPage(): React.ReactElement {
             name="inflationRate"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Inflacion anual estimada (%)</FormLabel>
+                <FormLabel>Inflación anual estimada (%)</FormLabel>
                 <FormControl>
                   <Input type="number" min="0" max="20" step="0.1" placeholder="2.0" {...field} />
                 </FormControl>
@@ -569,8 +553,8 @@ export default function InvestmentPage(): React.ReactElement {
 
   return (
     <SimulatorLayout
-      title="Simulador de inversion"
-      description="Calcula el crecimiento de tus inversiones con interes compuesto y aportaciones periodicas."
+      title="Simulador de inversión"
+      description="Calcula el crecimiento de tus inversiones con interés compuesto y aportaciones periódicas."
       form={formNode}
       results={resultsNode}
       isLoading={mutation.isPending}

@@ -1,3 +1,5 @@
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 import { BarChart2, PiggyBank, AlertTriangle, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type React from 'react';
@@ -173,6 +175,11 @@ function BudgetsSkeleton(): React.ReactElement {
   );
 }
 
+function currentMonthLabel(): string {
+  const label = format(new Date(), "MMMM 'de' yyyy", { locale: es });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function BudgetsPage(): React.ReactElement {
@@ -189,8 +196,8 @@ export default function BudgetsPage(): React.ReactElement {
   return (
     <div className="animate-fade-in">
       <TopBar
-        title="Categorías"
-        subtitle="Mayo de 2026"
+        title="Presupuestos"
+        subtitle={currentMonthLabel()}
         action={
           <button
             onClick={() => setFormOpen(true)}
@@ -214,7 +221,7 @@ export default function BudgetsPage(): React.ReactElement {
         }
       />
 
-      <div style={{ padding: '28px 40px 60px' }}>
+      <div className="px-4 pb-16 pt-7 sm:px-10">
         {/* Alerts banner */}
         {hasAlerts && (
           <div style={{ marginBottom: 20 }}>

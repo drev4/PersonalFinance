@@ -29,13 +29,7 @@ interface SkeletonContainerProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const SkeletonContainer = React.forwardRef<HTMLDivElement, SkeletonContainerProps>(
   ({ className, label = 'Cargando', children, ...props }, ref) => (
-    <div
-      ref={ref}
-      aria-label={label}
-      aria-busy="true"
-      className={cn(className)}
-      {...props}
-    >
+    <div ref={ref} aria-label={label} aria-busy="true" className={cn(className)} {...props}>
       {children}
     </div>
   ),

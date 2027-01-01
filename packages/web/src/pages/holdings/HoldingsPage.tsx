@@ -40,25 +40,25 @@ const TABS: TabConfig[] = [
 
 const EMPTY_STATE_MESSAGES: Record<string, { title: string; description: string }> = {
   all: {
-    title: 'No tienes posiciones todavia',
+    title: 'No tienes posiciones todavía',
     description:
-      'Anade tu primera posicion manualmente o importa desde un broker CSV para empezar a ver tu portfolio.',
+      'Añade tu primera posición manualmente o importa desde un broker CSV para empezar a ver tu portfolio.',
   },
   crypto: {
     title: 'Sin criptomonedas',
-    description: 'Anade tus posiciones de Bitcoin, Ethereum u otras criptos.',
+    description: 'Añade tus posiciones de Bitcoin, Ethereum u otras criptos.',
   },
   stock: {
     title: 'Sin acciones',
-    description: 'Anade tus posiciones en bolsa: Apple, Tesla, Inditex...',
+    description: 'Añade tus posiciones en bolsa: Apple, Tesla, Inditex...',
   },
   etf: {
     title: 'Sin ETFs',
-    description: 'Anade tus fondos cotizados como Vanguard MSCI World o iShares.',
+    description: 'Añade tus fondos cotizados como Vanguard MSCI World o iShares.',
   },
   bond: {
     title: 'Sin bonos',
-    description: 'Anade tus posiciones de renta fija o deuda publica.',
+    description: 'Añade tus posiciones de renta fija o deuda pública.',
   },
 };
 
@@ -136,7 +136,7 @@ function HoldingsTable({
         title={emptyMsg.title}
         description={emptyMsg.description}
         action={{
-          label: '+ Anadir posicion',
+          label: '+ Añadir posición',
           onClick: onAdd,
         }}
       />
@@ -193,7 +193,7 @@ function DeleteConfirmBanner({
       role="alert"
     >
       <p className="text-sm text-red-700">
-        Eliminar posicion <strong>{holding.symbol}</strong>. Esta accion no se puede deshacer.
+        Eliminar posición <strong>{holding.symbol}</strong>. Esta acción no se puede deshacer.
       </p>
       <div className="flex items-center gap-2 ml-4 shrink-0">
         <Button size="sm" variant="outline" onClick={onCancel} disabled={isPending}>
@@ -431,7 +431,7 @@ export default function HoldingsPage(): React.ReactElement {
             </Button>
             <Button size="sm" onClick={handleOpenCreate} className="gap-1.5">
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Anadir posicion
+              Añadir posición
             </Button>
           </div>
         </div>
@@ -496,7 +496,7 @@ export default function HoldingsPage(): React.ReactElement {
         {/* ─── Ingresos section ─────────────────────────────────────────── */}
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Coins className="h-5 w-5 text-amber-500" aria-hidden="true" />
                 <CardTitle className="text-base font-semibold text-gray-600">
@@ -519,7 +519,7 @@ export default function HoldingsPage(): React.ReactElement {
             {portfolioLoading ? (
               <Skeleton className="h-8 w-48" />
             ) : (
-              <div className="flex items-baseline gap-2">
+              <div className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-3xl font-bold text-amber-600 tabular-nums">
                   {formatCurrency(portfolioSummary?.totalDividendsYtd ?? 0, currency)}
                 </span>

@@ -13,10 +13,7 @@ interface ResultsCardProps {
   className?: string;
 }
 
-export default function ResultsCard({
-  metrics,
-  className,
-}: ResultsCardProps): React.ReactElement {
+export default function ResultsCard({ metrics, className }: ResultsCardProps): React.ReactElement {
   return (
     <div
       className={cn(
@@ -25,20 +22,11 @@ export default function ResultsCard({
       )}
     >
       {metrics.map((metric) => (
-        <div
-          key={metric.label}
-          className="flex flex-col gap-1"
-          title={metric.description}
-        >
+        <div key={metric.label} className="flex flex-col gap-1" title={metric.description}>
           <span className="text-xs font-medium uppercase tracking-wider text-gray-400">
             {metric.label}
           </span>
-          <span
-            className={cn(
-              'text-xl font-bold leading-tight',
-              metric.color ?? 'text-gray-900',
-            )}
-          >
+          <span className={cn('text-xl font-bold leading-tight', metric.color ?? 'text-gray-900')}>
             {metric.value}
           </span>
           {metric.description && (

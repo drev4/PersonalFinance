@@ -23,8 +23,8 @@ import { Input } from '../ui/input';
 import { Select } from '../ui/select';
 
 const transactionSchema = z.object({
-  description: z.string().min(1, 'La descripcion es obligatoria').max(200),
-  amount: z.number({ error: 'Ingresa un importe valido' }).positive('El importe debe ser positivo'),
+  description: z.string().min(1, 'La descripción es obligatoria').max(200),
+  amount: z.number({ error: 'Ingresa un importe válido' }).positive('El importe debe ser positivo'),
   date: z.string().min(1, 'La fecha es obligatoria'),
   accountId: z.string().min(1, 'Selecciona una cuenta'),
   categoryId: z.string().optional(),
@@ -158,14 +158,14 @@ export function TransactionFormDialog({
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {/* Description */}
             <FormField
               control={form.control}
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Descripcion *</FormLabel>
+                  <FormLabel>Descripción *</FormLabel>
                   <FormControl>
                     <Input placeholder="Ej: Compra supermercado" {...field} />
                   </FormControl>
@@ -241,10 +241,10 @@ export function TransactionFormDialog({
               name="categoryId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Categoria</FormLabel>
+                  <FormLabel>Categoría</FormLabel>
                   <FormControl>
                     <Select {...field}>
-                      <option value="">Sin categoria</option>
+                      <option value="">Sin categoría</option>
                       {filteredCategories.map((c) => (
                         <option key={c._id} value={c._id}>
                           {c.name}
