@@ -16,7 +16,43 @@ export function formatCurrency(amountInCents: number, currency: string, locale =
     currency: currencyCode,
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+    useGrouping: true,
   }).format(amount);
+}
+
+interface MoneyOptions {
+  /** Also mark positive amounts with a plus sign. */
+  sign?: boolean;
+  /** Drop the decimals when they are zero ("1.120 €") or always ("35 €"). */
+  decimals?: 'always' | 'auto' | 'never';
+}
+
+/** Like formatCurrency, with a real minus sign and optional decimals. Amount in cents. */
+export function formatMoney(
+  amountInCents: number,
+  currency: string,
+  { sign = false, decimals = 'always' }: MoneyOptions = {},
+): string {
+  const rounded = decimals === 'never' ? Math.round(amountInCents / 100) * 100 : amountInCents;
+  const digits = decimals === 'never' || (decimals === 'auto' && rounded % 100 === 0) ? 0 : 2;
+  const text = new Intl.NumberFormat('es-ES', {
+    style: 'currency',
+    currency: currency.length === 3 ? currency.toUpperCase() : 'EUR',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    useGrouping: true,
+  }).format(Math.abs(rounded) / 100);
+  if (rounded < 0) return `−${text}`;
+  return sign && rounded > 0 ? `+${text}` : text;
+}
+
+/** "€" */
+export function currencySymbol(currency: string): string {
+  return (
+    new Intl.NumberFormat('es-ES', { style: 'currency', currency })
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value ?? currency
+  );
 }
 
 // ─── Date ─────────────────────────────────────────────────────────────────────

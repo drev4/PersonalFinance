@@ -18,7 +18,9 @@ export default function PublicRoute(): React.ReactElement {
     // another user's
     const { from, userId } = (location.state as LoginState | null) ?? {};
     const canReturn = from !== undefined && (!userId || userId === currentUserId);
-    return <Navigate to={canReturn ? from : '/dashboard'} replace />;
+    // Creating the account also starts the session: go on to set it up
+    const home = location.pathname === '/register' ? '/welcome' : '/dashboard';
+    return <Navigate to={canReturn ? from : home} replace />;
   }
 
   return <Outlet />;

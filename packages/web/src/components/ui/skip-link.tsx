@@ -17,7 +17,7 @@ export function SkipLink(): React.ReactElement {
         'focus:left-4',
         'focus:z-50',
         'focus:rounded',
-        'focus:bg-white',
+        'focus:bg-surface',
         'focus:px-4',
         'focus:py-2',
         'focus:text-sm',

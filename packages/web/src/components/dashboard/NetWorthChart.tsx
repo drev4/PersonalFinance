@@ -80,7 +80,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps): React.Re
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-md">
+    <div className="rounded-lg border border-gray-200 bg-surface px-3 py-2 shadow-md">
       <p className="mb-0.5 text-xs text-gray-500">{dateLabel}</p>
       <p className="text-sm font-semibold text-gray-900">{formatYAxis(value)}</p>
     </div>
@@ -115,7 +115,7 @@ export default function NetWorthChart(): React.ReactElement {
                 className={cn(
                   'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
                   period === p.value
-                    ? 'bg-white text-primary-700 shadow-sm'
+                    ? 'bg-surface text-primary-700 shadow-sm'
                     : 'text-gray-500 hover:text-gray-700',
                 )}
                 aria-pressed={period === p.value}

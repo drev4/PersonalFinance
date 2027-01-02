@@ -31,6 +31,8 @@ export interface TransactionFilters {
   type?: string;
   search?: string;
   tags?: string[];
+  /** Only real income and expenses that still have no category. */
+  uncategorized?: boolean;
   page?: number;
   limit?: number;
 }
@@ -74,6 +76,14 @@ export interface CashflowData {
   expenses: number;
 }
 
+/** Cents of a search that is an amount ("24,80", "1.200 €"); null when it is any other text. */
+function parseAmount(search: string): number | null {
+  const text = search.replace(/[\s€$+−-]/g, '');
+  const isGrouped = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(text);
+  const plain = (isGrouped ? text.replaceAll('.', '') : text).replace(',', '.');
+  return /^\d{1,10}(\.\d{1,2})?$/.test(plain) ? Math.round(Number(plain) * 100) : null;
+}
+
 export async function findMany(
   userId: string,
   filters: TransactionFilters,
@@ -104,14 +114,19 @@ export async function findMany(
   if (filters.search !== undefined && filters.search.trim() !== '') {
     // Escape regex meta-characters — the user input is treated literally so
     // a malicious `.*` or a catastrophic-backtracking pattern cannot slip in.
-    query['description'] = {
-      $regex: escapeRegex(filters.search.trim()),
-      $options: 'i',
-    };
+    const description = { $regex: escapeRegex(filters.search.trim()), $options: 'i' };
+    const amount = parseAmount(filters.search);
+    if (amount === null) query['description'] = description;
+    else query['$or'] = [{ description }, { amount }];
   }
 
   if (filters.tags !== undefined && filters.tags.length > 0) {
     query['tags'] = { $in: filters.tags };
+  }
+
+  if (filters.uncategorized === true) {
+    Object.assign(query, REAL_CASHFLOW, { categoryId: null });
+    query['type'] ??= { $in: ['income', 'expense'] };
   }
 
   const page = Math.max(1, filters.page ?? 1);
@@ -120,7 +135,8 @@ export async function findMany(
 
   const [data, total] = await Promise.all([
     TransactionModel.find(query)
-      .sort({ date: -1 })
+      // Many movements share a date: without the id, pages could repeat or skip some
+      .sort({ date: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .lean<ITransaction[]>()
@@ -236,6 +252,7 @@ export async function getSpendingByCategory(
   userId: string,
   from: Date,
   to: Date,
+  includeUncategorized = false,
 ): Promise<CategorySpending[]> {
   const pipeline = [
     {
@@ -243,13 +260,13 @@ export async function getSpendingByCategory(
         userId: new mongoose.Types.ObjectId(userId),
         type: 'expense',
         date: { $gte: from, $lte: to },
-        categoryId: { $exists: true, $ne: null },
+        ...(!includeUncategorized && { categoryId: { $exists: true, $ne: null } }),
         ...NOT_A_TEMPLATE,
       },
     },
     {
       $group: {
-        _id: '$categoryId',
+        _id: { $ifNull: ['$categoryId', ''] },
         total: { $sum: '$amount' },
       },
     },

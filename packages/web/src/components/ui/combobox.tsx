@@ -106,7 +106,7 @@ export function Combobox({
         aria-haspopup="listbox"
         aria-expanded={open}
         className={cn(
-          'flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 py-2 text-sm',
+          'flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-surface px-3 py-2 text-sm',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2',
           'disabled:cursor-not-allowed disabled:opacity-50',
           !selectedOption && 'text-gray-400',
@@ -126,7 +126,7 @@ export function Combobox({
       {open && (
         <div
           className={cn(
-            'absolute z-50 mt-1 w-full rounded-md border border-gray-200 bg-white shadow-lg',
+            'absolute z-50 mt-1 w-full rounded-md border border-gray-200 bg-surface shadow-lg',
             'max-h-64 overflow-hidden flex flex-col',
           )}
         >

@@ -1,143 +1,88 @@
-import { Bell } from 'lucide-react';
-import { useState } from 'react';
 import type React from 'react';
 import { Link } from 'react-router-dom';
-import { useNotifications, useMarkAsRead, useMarkAllAsRead } from '../../hooks/useNotifications';
+import { useMarkAllAsRead, useNotifications } from '../../hooks/useNotifications';
+import { getApiErrorMessage } from '../../lib/apiError';
 import { Button } from '../ui/button';
-import { EmptyState } from '../ui/empty-state';
+import { DialogClose, DialogContent, DialogTitle } from '../ui/dialog';
 import { Skeleton } from '../ui/skeleton';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs';
-import { NotificationItem } from './NotificationItem';
+import { NotificationRow } from './NotificationRow';
 
-interface NotificationPanelProps {
-  onClose: () => void;
-}
-
-function NotificationListSkeleton(): React.ReactElement {
-  return (
-    <div className="space-y-1 px-2 py-1" aria-busy="true" aria-label="Cargando notificaciones">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="flex items-start gap-3 rounded-lg px-3 py-3">
-          <Skeleton className="h-8 w-8 rounded-full flex-shrink-0" />
-          <div className="flex-1 space-y-1.5">
-            <Skeleton className="h-3 w-3/4" />
-            <Skeleton className="h-3 w-full" />
-            <Skeleton className="h-2.5 w-1/3" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-interface NotificationListProps {
-  unreadOnly?: boolean;
-  onMarkAsRead: (id: string) => void;
-}
-
-function NotificationList({ unreadOnly, onMarkAsRead }: NotificationListProps): React.ReactElement {
-  const { data, isLoading } = useNotifications({ unreadOnly, page: 1 });
-
-  if (isLoading) return <NotificationListSkeleton />;
-
+/** What is left to read, under the button that opens it; the rest is in its page. */
+export function NotificationPanel({ onClose }: { onClose: () => void }): React.ReactElement {
+  const { data, isError, refetch } = useNotifications({ unreadOnly: true, page: 1 });
+  const markAllAsRead = useMarkAllAsRead();
   const notifications = data?.data ?? [];
 
-  if (notifications.length === 0) {
-    return (
-      <div className="px-4 py-8">
-        <EmptyState
-          icon={<Bell className="h-7 w-7" />}
-          title={unreadOnly ? 'Sin notificaciones sin leer' : 'Sin notificaciones'}
-          description={
-            unreadOnly
-              ? 'Todas tus notificaciones han sido leídas.'
-              : 'No tienes notificaciones por el momento.'
-          }
-          className="border-none py-6"
-        />
-      </div>
-    );
-  }
-
   return (
-    <div className="divide-y divide-gray-50 px-2 py-1">
-      {notifications.map((n) => (
-        <NotificationItem key={n._id} notification={n} onMarkAsRead={onMarkAsRead} />
-      ))}
-    </div>
-  );
-}
-
-export function NotificationPanel({ onClose }: NotificationPanelProps): React.ReactElement {
-  const [activeTab, setActiveTab] = useState<string>('all');
-  const markAsRead = useMarkAsRead();
-  const markAllAsRead = useMarkAllAsRead();
-
-  function handleMarkAsRead(id: string): void {
-    markAsRead.mutate([id]);
-  }
-
-  function handleMarkAllAsRead(): void {
-    markAllAsRead.mutate();
-  }
-
-  return (
-    <>
-      {/* Invisible backdrop */}
-      <div className="fixed inset-0 z-30" onClick={onClose} aria-hidden="true" />
-
-      {/* Panel */}
-      <div
-        className="absolute right-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl"
-        role="dialog"
-        aria-label="Centro de notificaciones"
-        aria-modal="false"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-          <h2 className="text-sm font-semibold text-gray-900">Notificaciones</h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleMarkAllAsRead}
-            disabled={markAllAsRead.isPending}
-            className="text-xs text-primary-600 hover:text-primary-700"
-          >
-            {markAllAsRead.isPending ? 'Marcando...' : 'Marcar todas como leídas'}
+    <DialogContent
+      hideClose
+      aria-describedby={undefined}
+      className="flex max-w-[440px] flex-col px-6 pb-4 pt-5 lg:left-auto lg:right-11 lg:top-[84px] lg:max-h-[calc(100vh-104px)] lg:translate-x-0 lg:translate-y-0"
+    >
+      <div className="mb-1.5 flex items-center justify-between">
+        <DialogTitle className="text-ink">Avisos</DialogTitle>
+        <DialogClose asChild>
+          <Button variant="quiet" size="inline" className="-mr-2">
+            Cerrar
           </Button>
-        </div>
-
-        {/* Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <div className="px-4">
-            <TabsList className="py-1">
-              <TabsTrigger value="all">Todas</TabsTrigger>
-              <TabsTrigger value="unread">No leídas</TabsTrigger>
-            </TabsList>
-          </div>
-
-          <div className="max-h-[26rem] overflow-y-auto">
-            <TabsContent value="all">
-              <NotificationList onMarkAsRead={handleMarkAsRead} />
-            </TabsContent>
-            <TabsContent value="unread">
-              <NotificationList unreadOnly onMarkAsRead={handleMarkAsRead} />
-            </TabsContent>
-          </div>
-        </Tabs>
-
-        {/* Footer */}
-        <div className="border-t border-gray-100 px-4 py-2.5 text-center">
-          <Link
-            to="/notifications"
-            onClick={onClose}
-            className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-          >
-            Ver todas las notificaciones
-          </Link>
-        </div>
+        </DialogClose>
       </div>
-    </>
+
+      {/* The padding keeps the focus outline of the rows inside */}
+      <div className="-mx-2 min-h-0 overflow-y-auto px-2">
+        {data ? (
+          notifications.length > 0 ? (
+            notifications.map((notification) => (
+              <NotificationRow
+                key={notification._id}
+                notification={notification}
+                onOpen={onClose}
+              />
+            ))
+          ) : (
+            <p className="py-4 text-[15px] text-ink-2">No tienes avisos sin leer.</p>
+          )
+        ) : isError ? (
+          <div role="alert" className="flex items-center justify-between gap-4 py-2 text-[15px]">
+            No se pudieron cargar.
+            <Button variant="quiet" size="inline" onClick={() => void refetch()}>
+              Reintentar
+            </Button>
+          </div>
+        ) : (
+          <div role="status" aria-label="Cargando avisos">
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="flex min-h-16 items-center gap-3.5">
+                <Skeleton className="h-[42px] w-[42px] rounded-[14px]" />
+                <Skeleton className="h-4 flex-1" />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {markAllAsRead.isError && (
+        <p role="alert" className="pt-2 text-[15px] font-semibold text-danger">
+          {getApiErrorMessage(markAllAsRead.error)}
+        </p>
+      )}
+      <div className="-mx-2 mt-2 flex flex-wrap justify-between border-t border-line pt-2">
+        <Button asChild variant="quiet" size="inline">
+          <Link to="/notifications" onClick={onClose}>
+            Ver todos
+          </Link>
+        </Button>
+        {notifications.length > 0 && (
+          <Button
+            variant="quiet"
+            size="inline"
+            disabled={markAllAsRead.isPending}
+            onClick={() => markAllAsRead.mutate()}
+          >
+            Marcar todos como leídos
+          </Button>
+        )}
+      </div>
+    </DialogContent>
   );
 }

@@ -1,192 +1,185 @@
-import { ArrowLeft, Pencil, SlidersHorizontal, ArrowRight } from 'lucide-react';
+import { ArrowLeftRight, Receipt } from 'lucide-react';
 import { useState } from 'react';
 import type React from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { AccountFormDialog } from '../../components/accounts/AccountFormDialog';
 import { AdjustBalanceDialog } from '../../components/accounts/AdjustBalanceDialog';
-import { Badge } from '../../components/ui/badge';
+import { ASSET_TYPES } from '../../components/holdings/assetTypes';
+import { PlanPage } from '../../components/plan/PlanPage';
 import { Button } from '../../components/ui/button';
 import { EmptyState } from '../../components/ui/empty-state';
+import { ListRow } from '../../components/ui/list-row';
+import { SectionCard } from '../../components/ui/section-card';
 import { Skeleton } from '../../components/ui/skeleton';
 import { useAccount } from '../../hooks/useAccounts';
+import { useCategories } from '../../hooks/useCategories';
+import { useCurrencyConverter } from '../../hooks/useCurrency';
+import { useHoldings } from '../../hooks/useHoldings';
 import { useTransactions } from '../../hooks/useTransactions';
+import { getApiErrorStatus } from '../../lib/apiError';
+import { getDayLabel } from '../../lib/days';
 import {
-  formatCurrency,
-  formatDate,
+  formatMoney,
   getAccountTypeLabel,
+  getSignedAmount,
   isLiabilityType,
-  getTransactionTypeColor,
 } from '../../lib/formatters';
+import { getIcon } from '../../lib/icons';
+import { hasPrice } from '../../lib/portfolio';
+import { useUiStore } from '../../stores/uiStore';
 
-function AccountDetailSkeleton(): React.ReactElement {
-  return (
-    <div className="p-6">
-      <div className="mx-auto max-w-4xl">
-        <Skeleton className="mb-6 h-8 w-48" />
-        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-6">
-          <div className="flex items-center gap-4 mb-4">
-            <Skeleton className="h-14 w-14 rounded-xl" />
-            <div className="space-y-2">
-              <Skeleton className="h-6 w-40" />
-              <Skeleton className="h-4 w-24" />
-            </div>
-          </div>
-          <Skeleton className="h-10 w-36" />
-        </div>
-      </div>
-    </div>
-  );
-}
+const BACK = { to: '/accounts', label: 'Cuentas' };
 
 export default function AccountDetailPage(): React.ReactElement {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [editOpen, setEditOpen] = useState(false);
-  const [adjustOpen, setAdjustOpen] = useState(false);
+  const openAdd = useUiStore((s) => s.openAdd);
+  const [dialog, setDialog] = useState<'edit' | 'adjust' | null>(null);
 
-  const { data: account, isLoading: accountLoading } = useAccount(id ?? '');
-  const { data: transactionsData, isLoading: txLoading } = useTransactions({
-    accountId: id,
-    limit: 20,
-    page: 1,
-  });
+  const query = useAccount(id);
+  const account = query.data;
+  const latest = useTransactions({ accountId: id, limit: 20, page: 1 });
+  const { data: categories = [] } = useCategories();
+  const { data: allHoldings = [] } = useHoldings();
+  const { toBase, baseCurrency } = useCurrencyConverter();
 
-  if (accountLoading) return <AccountDetailSkeleton />;
-
-  if (!account) {
+  if (query.isError && [400, 404].includes(getApiErrorStatus(query.error) ?? 0)) {
     return (
-      <div className="p-6">
-        <div className="mx-auto max-w-4xl">
-          <EmptyState
-            title="Cuenta no encontrada"
-            description="La cuenta que buscas no existe o no tienes acceso."
-            action={{ label: 'Volver a cuentas', onClick: () => navigate('/accounts') }}
-          />
-        </div>
-      </div>
+      <PlanPage title="Cuenta" back={BACK} isLoading={false} isError={false} onRetry={() => {}}>
+        <EmptyState
+          title="Cuenta no encontrada"
+          description="La cuenta que buscas no existe o no tienes acceso."
+          action={{ label: 'Volver a cuentas', onClick: () => navigate('/accounts') }}
+        />
+      </PlanPage>
     );
   }
 
-  const transactions = transactionsData?.data ?? [];
-  const isLiability = isLiabilityType(account.type);
+  const holdings = allHoldings.filter((h) => h.accountId === id);
+  const isForeign = account !== undefined && account.currency !== baseCurrency;
+  const converted = isForeign ? toBase(account.currentBalance, account.currency) : null;
+  const text = [
+    account && isLiabilityType(account.type) ? 'es lo que debes' : 'es lo que tienes',
+    converted !== null && `, unos ${formatMoney(converted, baseCurrency, { decimals: 'never' })}`,
+    '.',
+  ]
+    .filter(Boolean)
+    .join('');
+  const facts = account
+    ? [
+        { label: 'Tipo', value: getAccountTypeLabel(account.type) },
+        { label: 'Entidad', value: account.institution },
+        { label: 'Divisa', value: account.currency },
+        {
+          label: 'Suma en tu patrimonio',
+          value: account.includedInNetWorth && account.type !== 'other' ? 'Sí' : 'No',
+        },
+        { label: 'Notas', value: account.notes },
+      ].filter((fact) => fact.value)
+    : [];
 
   return (
-    <div className="p-6">
-      <div className="mx-auto max-w-4xl">
-        {/* Back */}
-        <button
-          type="button"
-          onClick={() => navigate('/accounts')}
-          className="mb-6 flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors"
+    <PlanPage
+      title={account?.name ?? 'Cuenta'}
+      back={BACK}
+      action={account?.isActive ? { label: 'Editar', onClick: () => setDialog('edit') } : undefined}
+      headline={account && { value: formatMoney(account.currentBalance, account.currency), text }}
+      isLoading={query.isPending}
+      isError={query.isError}
+      onRetry={() => void query.refetch()}
+    >
+      <div className="grid items-start gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <SectionCard
+          title="Últimos movimientos"
+          action={{ label: 'Ver todos', to: `/transactions?accountId=${id}` }}
+          className="max-lg:order-1"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Volver a cuentas
-        </button>
-
-        {/* Account header card */}
-        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <div className="flex items-center gap-3 mb-1">
-                <h1 className="text-2xl font-bold text-gray-900">{account.name}</h1>
-                <Badge variant="outline">{getAccountTypeLabel(account.type)}</Badge>
-              </div>
-              {account.institution && (
-                <p className="text-sm text-gray-500">{account.institution}</p>
-              )}
-              <div className="mt-3">
-                <p className="text-xs text-gray-500 mb-0.5">Saldo actual</p>
-                <p
-                  className={`text-3xl font-bold ${isLiability ? 'text-red-600' : 'text-gray-900'}`}
-                >
-                  {formatCurrency(account.currentBalance, account.currency)}
-                </p>
-              </div>
+          {latest.isPending ? (
+            <div role="status" aria-label="Cargando movimientos" className="grid gap-3">
+              <Skeleton className="h-12" />
+              <Skeleton className="h-12" />
+              <Skeleton className="h-12" />
             </div>
-
-            {/* Actions */}
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setAdjustOpen(true)}
-                className="gap-1.5"
-              >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                Ajustar saldo
+          ) : latest.isError ? (
+            <p className="py-2 text-[15px] text-ink-2">No se pudieron cargar.</p>
+          ) : latest.data.data.length === 0 ? (
+            <div className="py-2">
+              <p className="mb-4 text-[15px] text-ink-2">Esta cuenta no tiene movimientos.</p>
+              <Button variant="outline" onClick={() => openAdd()}>
+                Añadir movimiento
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setEditOpen(true)}
-                className="gap-1.5"
-              >
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-                Editar
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {/* Recent transactions */}
-        <div className="rounded-xl border border-gray-200 bg-white">
-          <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-            <h2 className="font-semibold text-gray-900">Últimas transacciones</h2>
-            <Link
-              to={`/transactions?accountId=${account._id}`}
-              className="flex items-center gap-1 text-sm text-primary-600 hover:text-primary-700"
-            >
-              Ver todas
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          {txLoading ? (
-            <div className="divide-y divide-gray-100">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="flex items-center justify-between px-6 py-4">
-                  <div className="space-y-1.5">
-                    <Skeleton className="h-4 w-40" />
-                    <Skeleton className="h-3 w-24" />
-                  </div>
-                  <Skeleton className="h-5 w-20" />
-                </div>
-              ))}
-            </div>
-          ) : transactions.length === 0 ? (
-            <div className="px-6 py-12 text-center">
-              <p className="text-sm text-gray-500">Esta cuenta no tiene transacciones aún.</p>
-              <Link
-                to="/transactions"
-                className="mt-2 inline-block text-sm text-primary-600 hover:underline"
-              >
-                Crear transacción
-              </Link>
             </div>
           ) : (
-            <div className="divide-y divide-gray-100">
-              {transactions.map((tx) => (
-                <div
+            latest.data.data.map((tx) => {
+              const category = categories.find((c) => c._id === tx.categoryId);
+              const isTransfer = tx.type === 'transfer' || Boolean(tx.transferToAccountId);
+              return (
+                <ListRow
                   key={tx._id}
-                  className="flex items-center justify-between px-6 py-4 hover:bg-gray-50"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">{tx.description}</p>
-                    <p className="text-xs text-gray-500">{formatDate(tx.date, 'long')}</p>
+                  icon={isTransfer ? ArrowLeftRight : getIcon(category?.icon, Receipt)}
+                  name={tx.description}
+                  meta={[getDayLabel(tx.date), category?.name].filter(Boolean).join(' · ')}
+                  value={formatMoney(getSignedAmount(tx), tx.currency, { sign: true })}
+                  tone={tx.type === 'income' && !isTransfer ? 'income' : 'default'}
+                />
+              );
+            })
+          )}
+        </SectionCard>
+
+        <div className="grid min-w-0 gap-3 sm:gap-5">
+          {account && (
+            <SectionCard title="Datos de la cuenta">
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-[15px]">
+                {facts.map(({ label, value }) => (
+                  <div key={label} className="contents">
+                    <dt className="text-ink-2">{label}</dt>
+                    <dd className="whitespace-pre-line text-right font-semibold [overflow-wrap:anywhere]">
+                      {value}
+                    </dd>
                   </div>
-                  <p className={`text-sm font-semibold ${getTransactionTypeColor(tx.type)}`}>
-                    {tx.type === 'expense' ? '-' : '+'}
-                    {formatCurrency(tx.amount, tx.currency)}
-                  </p>
-                </div>
+                ))}
+              </dl>
+              {account.isActive ? (
+                <Button variant="outline" className="mt-4" onClick={() => setDialog('adjust')}>
+                  Ajustar saldo
+                </Button>
+              ) : (
+                <p className="mt-4 text-[15px] text-ink-2">Esta cuenta está archivada.</p>
+              )}
+            </SectionCard>
+          )}
+          {holdings.length > 0 && (
+            <SectionCard title="Inversiones" action={{ label: 'Ver todas', to: '/holdings' }}>
+              {holdings.map((h) => (
+                <ListRow
+                  key={h._id}
+                  icon={ASSET_TYPES[h.assetType].icon}
+                  name={h.symbol}
+                  meta={ASSET_TYPES[h.assetType].label}
+                  value={hasPrice(h) ? formatMoney(h.currentValue, h.currency) : 'Sin precio'}
+                />
               ))}
-            </div>
+            </SectionCard>
           )}
         </div>
       </div>
 
-      <AccountFormDialog account={account} open={editOpen} onOpenChange={setEditOpen} />
-      <AdjustBalanceDialog account={account} open={adjustOpen} onOpenChange={setAdjustOpen} />
-    </div>
+      {account && (
+        <>
+          <AccountFormDialog
+            account={account}
+            open={dialog === 'edit'}
+            onOpenChange={(open) => !open && setDialog(null)}
+            onArchived={() => navigate('/accounts')}
+          />
+          <AdjustBalanceDialog
+            account={account}
+            open={dialog === 'adjust'}
+            onOpenChange={(open) => !open && setDialog(null)}
+          />
+        </>
+      )}
+    </PlanPage>
   );
 }

@@ -4,22 +4,24 @@ import * as React from 'react';
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center whitespace-nowrap justify-center gap-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap justify-center gap-2 rounded-pill font-semibold transition hover:brightness-95 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        default: 'bg-primary-600 text-white shadow hover:bg-primary-700 active:bg-primary-800',
-        outline:
-          'border border-gray-300 bg-white text-gray-700 shadow-sm hover:bg-gray-50 hover:text-gray-900',
-        ghost: 'text-gray-700 hover:bg-gray-100 hover:text-gray-900',
-        destructive: 'bg-red-600 text-white shadow hover:bg-red-700 active:bg-red-800',
-        link: 'text-primary-600 underline-offset-4 hover:underline',
+        default: 'bg-accent text-on-accent',
+        outline: 'border border-line bg-surface text-ink',
+        ghost: 'text-ink hover:bg-sunken',
+        /** Text-only action inside a card or a row */
+        quiet: 'text-accent hover:underline',
+        destructive: 'bg-danger text-surface',
+        link: 'text-accent underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-10 px-4 py-2',
-        sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-11 rounded-md px-8',
-        icon: 'h-10 w-10',
+        default: 'min-h-11 px-5 text-[15px]',
+        sm: 'min-h-9 px-4 text-[13px]',
+        lg: 'min-h-[52px] px-8 text-[15px]',
+        icon: 'h-11 w-11',
+        inline: 'min-h-11 px-2 text-[15px]',
       },
     },
     defaultVariants: {

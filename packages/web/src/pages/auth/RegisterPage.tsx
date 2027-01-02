@@ -1,30 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, Loader2, TrendingUp, CheckCircle } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { z } from 'zod';
+import { AUTH_LINK, AuthFooter, AuthLayout } from '../../components/auth/AuthLayout';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
-} from '../../components/ui/card';
-import {
-  Form,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormControl,
-  FormMessage,
-} from '../../components/ui/form';
-import { Input } from '../../components/ui/input';
+import { Form } from '../../components/ui/form';
+import { FormTextField } from '../../components/ui/form-text-field';
+import { ShowPassword } from '../../components/ui/show-password';
 import { useRegister } from '../../hooks/useAuth';
+import { newPasswordSchema, PASSWORD_HINT } from '../../lib/passwordSchema';
 
 const registerSchema = z
   .object({
@@ -36,11 +23,7 @@ const registerSchema = z
       .string()
       .min(1, 'El correo electrónico es requerido')
       .email('Ingresa un correo electrónico válido'),
-    password: z
-      .string()
-      .min(1, 'La contraseña es requerida')
-      .min(8, 'La contraseña debe tener al menos 8 caracteres')
-      .regex(/\d/, 'La contraseña debe contener al menos un número'),
+    password: newPasswordSchema,
     confirmPassword: z.string().min(1, 'Confirma tu contraseña'),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -51,234 +34,81 @@ const registerSchema = z
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export default function RegisterPage(): React.ReactElement {
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const registerMutation = useRegister();
-  const navigate = useNavigate();
+  const [showPasswords, setShowPasswords] = useState(false);
+  // It also starts the session, and PublicRoute goes on to the first day
+  const register = useRegister();
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: {
-      name: '',
-      email: '',
-      password: '',
-      confirmPassword: '',
-    },
+    defaultValues: { name: '', email: '', password: '', confirmPassword: '' },
   });
-
-  useEffect(() => {
-    if (registerMutation.isSuccess) {
-      const timer = setTimeout(() => {
-        void navigate('/login');
-      }, 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [registerMutation.isSuccess, navigate]);
-
-  function onSubmit(values: RegisterFormValues): void {
-    registerMutation.mutate({
-      name: values.name,
-      email: values.email,
-      password: values.password,
-    });
-  }
-
-  const apiErrorMessage =
-    registerMutation.error instanceof Error
-      ? registerMutation.error.message
-      : registerMutation.isError
-        ? 'No se pudo crear la cuenta. Intenta de nuevo.'
-        : null;
-
-  if (registerMutation.isSuccess) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary-50 to-primary-100 px-4 py-12">
-        <div className="w-full max-w-md">
-          <Card>
-            <CardContent className="pt-6 text-center">
-              <CheckCircle className="mx-auto mb-4 h-16 w-16 text-green-500" aria-hidden="true" />
-              <h2 className="mb-2 text-xl font-semibold text-gray-900">
-                Cuenta creada exitosamente
-              </h2>
-              <p className="text-gray-600">
-                Revisa tu correo electrónico para verificar tu cuenta. Serás redirigido al inicio de
-                sesión en unos segundos.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
+  const passwordType = showPasswords ? 'text' : 'password';
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary-50 to-primary-100 px-4 py-12">
-      <div className="w-full max-w-md">
-        {/* Logo y titulo */}
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-600 shadow-lg">
-            <TrendingUp className="h-8 w-8 text-white" aria-hidden="true" />
+    <AuthLayout title="Crea tu cuenta">
+      {register.isError && (
+        <Alert variant="destructive" className="mb-5">
+          <AlertDescription>{register.error.message}</AlertDescription>
+        </Alert>
+      )}
+      <Form {...form}>
+        <form
+          noValidate
+          onSubmit={(e) =>
+            void form.handleSubmit(({ name, email, password }) =>
+              register.mutate({ name, email, password }),
+            )(e)
+          }
+        >
+          <div className="grid gap-5">
+            <FormTextField
+              control={form.control}
+              name="name"
+              label="Nombre"
+              autoComplete="name"
+              disabled={register.isPending}
+            />
+            <FormTextField
+              control={form.control}
+              name="email"
+              label="Correo"
+              type="email"
+              placeholder="nombre@ejemplo.com"
+              autoComplete="email"
+              disabled={register.isPending}
+            />
+            <FormTextField
+              control={form.control}
+              name="password"
+              label="Contraseña"
+              hint={PASSWORD_HINT}
+              type={passwordType}
+              autoComplete="new-password"
+              disabled={register.isPending}
+            />
+            <FormTextField
+              control={form.control}
+              name="confirmPassword"
+              label="Repite la contraseña"
+              type={passwordType}
+              autoComplete="new-password"
+              disabled={register.isPending}
+            />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">Finanzas App</h1>
-          <p className="mt-1 text-sm text-gray-500">Crea tu cuenta gratuita</p>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">Crear cuenta</CardTitle>
-            <CardDescription>
-              Completa el formulario para empezar a gestionar tus finanzas
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent>
-            {apiErrorMessage && (
-              <Alert variant="destructive" className="mb-4">
-                <AlertDescription>{apiErrorMessage}</AlertDescription>
-              </Alert>
-            )}
-
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nombre completo</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="text"
-                          placeholder="Juan Pérez"
-                          autoComplete="name"
-                          disabled={registerMutation.isPending}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Correo electrónico</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="email"
-                          placeholder="nombre@ejemplo.com"
-                          autoComplete="email"
-                          disabled={registerMutation.isPending}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Contraseña</FormLabel>
-                      <div className="relative">
-                        <FormControl>
-                          <Input
-                            type={showPassword ? 'text' : 'password'}
-                            placeholder="••••••••"
-                            autoComplete="new-password"
-                            disabled={registerMutation.isPending}
-                            className="pr-10"
-                            {...field}
-                          />
-                        </FormControl>
-                        <button
-                          type="button"
-                          aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-4 w-4" aria-hidden="true" />
-                          ) : (
-                            <Eye className="h-4 w-4" aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="confirmPassword"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Confirmar contraseña</FormLabel>
-                      <div className="relative">
-                        <FormControl>
-                          <Input
-                            type={showConfirmPassword ? 'text' : 'password'}
-                            placeholder="••••••••"
-                            autoComplete="new-password"
-                            disabled={registerMutation.isPending}
-                            className="pr-10"
-                            {...field}
-                          />
-                        </FormControl>
-                        <button
-                          type="button"
-                          aria-label={
-                            showConfirmPassword ? 'Ocultar confirmación' : 'Mostrar confirmación'
-                          }
-                          onClick={() => setShowConfirmPassword((prev) => !prev)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
-                        >
-                          {showConfirmPassword ? (
-                            <EyeOff className="h-4 w-4" aria-hidden="true" />
-                          ) : (
-                            <Eye className="h-4 w-4" aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <Button type="submit" className="w-full" disabled={registerMutation.isPending}>
-                  {registerMutation.isPending ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      Creando cuenta...
-                    </>
-                  ) : (
-                    'Crear cuenta'
-                  )}
-                </Button>
-              </form>
-            </Form>
-          </CardContent>
-
-          <CardFooter className="justify-center">
-            <p className="text-sm text-gray-500">
-              Ya tienes cuenta?{' '}
-              <Link
-                to="/login"
-                className="font-medium text-primary-600 hover:text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
-              >
-                Iniciar sesión
-              </Link>
-            </p>
-          </CardFooter>
-        </Card>
-      </div>
-    </div>
+          <div className="mb-5 mt-1">
+            <ShowPassword plural shown={showPasswords} onChange={setShowPasswords} />
+          </div>
+          <Button type="submit" size="lg" className="w-full" isLoading={register.isPending}>
+            Crear cuenta
+          </Button>
+        </form>
+      </Form>
+      <AuthFooter>
+        ¿Ya tienes cuenta?{' '}
+        <Link to="/login" className={AUTH_LINK}>
+          Entra
+        </Link>
+      </AuthFooter>
+    </AuthLayout>
   );
 }

@@ -269,12 +269,12 @@ importers:
       '@finanzas/shared':
         specifier: workspace:*
         version: link:../shared
+      '@fontsource-variable/bricolage-grotesque':
+        specifier: ^6.0.3
+        version: 6.0.3
       '@fontsource/geist':
         specifier: ^5.2.8
         version: 5.2.8
-      '@fontsource/geist-mono':
-        specifier: ^5.2.7
-        version: 5.2.7
       '@hookform/resolvers':
         specifier: ^5.9.2
         version: 5.9.2(@sinclair/typebox@0.27.10)(ajv-formats@2.1.1(ajv@8.18.0))(ajv@8.18.0)(react-hook-form@7.73.1(react@18.3.1))(zod@4.6.7)
@@ -1995,10 +1995,10 @@ packages:
         integrity: sha512-h5dZWCkuZXN0PxwqaFQLxeln8/LNwQwH9popywmDCFdKfgpi4b/HoMH1lluy6P+30CG9yzzpSpwTCIPNB9T1JA==,
       }
 
-  '@fontsource/geist-mono@5.2.7':
+  '@fontsource-variable/bricolage-grotesque@6.0.3':
     resolution:
       {
-        integrity: sha512-xVPVFISJg/K0VVd+aQN0Y7X/sw9hUcJPyDWFJ5GpyU3bHELhoRsJkPSRSHXW32mOi0xZCUQDOaPj1sqIFJ1FGg==,
+        integrity: sha512-vaPBb1TRsju5c9G6yrDN/ALR3qn3TTZYCl7SqBS0Z8kxi4Fok8N8UQWs6kPwExitAiYR+T6Mjz7RzxmQ2nUntg==,
       }
 
   '@fontsource/geist@5.2.8':
@@ -12861,7 +12861,7 @@ snapshots:
       fastify-plugin: 4.5.1
       toad-cache: 3.7.0
 
-  '@fontsource/geist-mono@5.2.7': {}
+  '@fontsource-variable/bricolage-grotesque@6.0.3': {}
 
   '@fontsource/geist@5.2.8': {}
 

@@ -1,181 +1,166 @@
-import { Bell, CheckCheck, Trash2 } from 'lucide-react';
+import { Bell, Check } from 'lucide-react';
 import { useState } from 'react';
 import type React from 'react';
-import { NotificationItem } from '../../components/notifications/NotificationItem';
+import { NotificationRow } from '../../components/notifications/NotificationRow';
+import { DeleteAction } from '../../components/plan/DeleteAction';
+import { PlanPage } from '../../components/plan/PlanPage';
 import { Button } from '../../components/ui/button';
+import { Chip } from '../../components/ui/chip';
 import { EmptyState } from '../../components/ui/empty-state';
-import { Skeleton } from '../../components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
+import { SectionCard } from '../../components/ui/section-card';
 import {
-  useNotifications,
-  useMarkAsRead,
-  useMarkAllAsRead,
   useDeleteReadNotifications,
+  useMarkAllAsRead,
+  useMarkAsRead,
+  useNotifications,
+  useUnreadCount,
 } from '../../hooks/useNotifications';
-
-// ─── Skeleton ─────────────────────────────────────────────────────────────────
-
-function NotificationsSkeleton(): React.ReactElement {
-  return (
-    <div className="space-y-1" aria-busy="true" aria-label="Cargando notificaciones">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div
-          key={i}
-          className="flex items-start gap-3 rounded-xl border border-gray-100 bg-white px-4 py-4"
-        >
-          <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-3.5 w-2/5" />
-            <Skeleton className="h-3 w-full" />
-            <Skeleton className="h-3 w-3/4" />
-            <Skeleton className="h-2.5 w-1/4" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ─── Notification list for a given tab ────────────────────────────────────────
-
-interface NotificationTabContentProps {
-  unreadOnly?: boolean;
-}
-
-function NotificationTabContent({ unreadOnly }: NotificationTabContentProps): React.ReactElement {
-  const [page, setPage] = useState(1);
-  const { data, isLoading } = useNotifications({ unreadOnly, page });
-  const markAsRead = useMarkAsRead();
-
-  function handleMarkAsRead(id: string): void {
-    markAsRead.mutate([id]);
-  }
-
-  if (isLoading) return <NotificationsSkeleton />;
-
-  const notifications = data?.data ?? [];
-  const totalPages = data?.meta.totalPages ?? 1;
-
-  if (notifications.length === 0) {
-    return (
-      <EmptyState
-        icon={<Bell className="h-8 w-8" />}
-        title={unreadOnly ? 'Sin notificaciones sin leer' : 'Sin notificaciones'}
-        description={
-          unreadOnly
-            ? 'Todas tus notificaciones han sido leídas. Bien hecho.'
-            : 'No tienes ninguna notificación todavía.'
-        }
-        className="mt-2"
-      />
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white divide-y divide-gray-50">
-        {notifications.map((notification) => (
-          <NotificationItem
-            key={notification._id}
-            notification={notification}
-            onMarkAsRead={handleMarkAsRead}
-            showMarkReadButton
-          />
-        ))}
-      </div>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 pt-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-          >
-            Anterior
-          </Button>
-          <span className="text-sm text-gray-500">
-            Página {page} de {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages}
-          >
-            Siguiente
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
+import { getApiErrorMessage } from '../../lib/apiError';
+import { describeNotification } from '../../lib/notifications';
 
 export default function NotificationsPage(): React.ReactElement {
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const query = useNotifications({ unreadOnly, page });
+  const all = useNotifications({ unreadOnly: false, page: 1 });
+  const unread = useUnreadCount();
+  const markAsRead = useMarkAsRead();
   const markAllAsRead = useMarkAllAsRead();
   const deleteRead = useDeleteReadNotifications();
 
-  function handleMarkAllAsRead(): void {
-    markAllAsRead.mutate();
-  }
+  const notifications = query.data?.data ?? [];
+  const totalPages = Math.max(1, query.data?.meta.totalPages ?? 1);
+  const total = all.data?.meta.total ?? 0;
+  const unreadCount = unread.data?.count ?? 0;
+  const hasRead = unread.data !== undefined && total > unreadCount;
+  const error = markAsRead.error ?? markAllAsRead.error ?? deleteRead.error;
 
-  function handleDeleteRead(): void {
-    deleteRead.mutate();
+  // Reading or deleting notices can leave the page it was on empty
+  if (query.data && !query.isPlaceholderData && page > totalPages) setPage(totalPages);
+
+  function filter(onlyUnread: boolean): void {
+    setUnreadOnly(onlyUnread);
+    setPage(1);
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Notificaciones</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Mantente al tanto de lo que ocurre en tu cuenta.
-          </p>
-        </div>
+    <PlanPage
+      title="Avisos"
+      back={{ to: '/dashboard', label: 'Inicio' }}
+      action={
+        unreadCount > 0
+          ? { label: 'Marcar todos como leídos', onClick: () => markAllAsRead.mutate() }
+          : undefined
+      }
+      headline={
+        total > 0 && unread.data
+          ? unreadCount > 0
+            ? {
+                value: String(unreadCount),
+                text: unreadCount === 1 ? 'aviso sin leer' : 'avisos sin leer',
+              }
+            : { value: 'Al día', text: 'Has leído todos tus avisos.' }
+          : undefined
+      }
+      isLoading={query.isPending || all.isPending || unread.isPending}
+      isError={query.isError || all.isError}
+      onRetry={() => {
+        void query.refetch();
+        void all.refetch();
+      }}
+    >
+      {total === 0 ? (
+        <EmptyState
+          icon={<Bell className="h-8 w-8" aria-hidden="true" />}
+          title="No tienes avisos"
+          description="Te avisaremos cuando un presupuesto se acerque a su límite o una inversión llegue al precio que elijas."
+        />
+      ) : (
+        <SectionCard title="Tus avisos" className="max-w-3xl">
+          <div role="group" aria-label="Filtrar avisos" className="mb-2 flex flex-wrap gap-2">
+            <Chip active={!unreadOnly} onClick={() => filter(false)}>
+              Todos
+            </Chip>
+            <Chip active={unreadOnly} onClick={() => filter(true)}>
+              Sin leer
+            </Chip>
+          </div>
 
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleMarkAllAsRead}
-            disabled={markAllAsRead.isPending}
-            className="gap-1.5"
-          >
-            <CheckCheck className="h-4 w-4" aria-hidden="true" />
-            {markAllAsRead.isPending ? 'Marcando...' : 'Marcar todo leído'}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleDeleteRead}
-            disabled={deleteRead.isPending}
-            className="gap-1.5 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-            {deleteRead.isPending ? 'Eliminando...' : 'Eliminar leídas'}
-          </Button>
-        </div>
-      </div>
+          {error && (
+            <p role="alert" className="py-2 text-[15px] font-semibold text-danger">
+              {getApiErrorMessage(error)}
+            </p>
+          )}
 
-      {/* Tabs */}
-      <Tabs defaultValue="all">
-        <TabsList className="mb-4">
-          <TabsTrigger value="all">Todas</TabsTrigger>
-          <TabsTrigger value="unread">No leídas</TabsTrigger>
-        </TabsList>
+          {notifications.length > 0 ? (
+            <ul>
+              {notifications.map((notification) => (
+                <li key={notification._id} className="flex items-center gap-1">
+                  <div className="min-w-0 flex-1">
+                    <NotificationRow notification={notification} />
+                  </div>
+                  {notification.isRead ? (
+                    <span className="-mr-2.5 w-11 shrink-0" />
+                  ) : (
+                    <Button
+                      variant="quiet"
+                      size="icon"
+                      className="-mr-2.5"
+                      aria-label={`Marcar como leído: ${describeNotification(notification).title}`}
+                      title="Marcar como leído"
+                      disabled={markAsRead.isPending}
+                      onClick={() => markAsRead.mutate([notification._id])}
+                    >
+                      <Check size={20} aria-hidden="true" />
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-4 text-[15px] text-ink-2">No tienes avisos sin leer.</p>
+          )}
 
-        <TabsContent value="all">
-          <NotificationTabContent />
-        </TabsContent>
-
-        <TabsContent value="unread">
-          <NotificationTabContent unreadOnly />
-        </TabsContent>
-      </Tabs>
-    </div>
+          {(totalPages > 1 || hasRead) && (
+            <div className="-mx-2 mt-2 flex flex-wrap items-center justify-between gap-x-4 border-t border-line pt-2">
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1 text-[15px]">
+                  <Button
+                    variant="quiet"
+                    size="inline"
+                    disabled={page === 1}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    Anterior
+                  </Button>
+                  <span className="text-ink-2">
+                    Página {page} de {totalPages}
+                  </span>
+                  <Button
+                    variant="quiet"
+                    size="inline"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Siguiente
+                  </Button>
+                </div>
+              )}
+              {hasRead && (
+                <div className="-mx-3">
+                  <DeleteAction
+                    label="Eliminar los leídos"
+                    what="de tus avisos"
+                    description="Solo se quedarán los que no has leído. Esta acción no se puede deshacer."
+                    isPending={deleteRead.isPending}
+                    onDelete={() => deleteRead.mutate()}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </SectionCard>
+      )}
+    </PlanPage>
   );
 }

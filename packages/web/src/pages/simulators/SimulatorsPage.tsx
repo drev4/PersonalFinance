@@ -1,140 +1,287 @@
-import { Home, CreditCard, TrendingUp, Zap, Sunset, BookMarked, ArrowRight } from 'lucide-react';
+import { useState } from 'react';
 import type React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ProjectionDialog } from '../../components/simulators/ProjectionDialog';
+import { SaveSimulationDialog } from '../../components/simulators/SaveSimulationDialog';
+import { ScheduleDialog } from '../../components/simulators/ScheduleDialog';
+import { SliderField } from '../../components/simulators/SliderField';
 import { Button } from '../../components/ui/button';
+import { Chip } from '../../components/ui/chip';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
+import { TopBar } from '../../components/ui/TopBar';
+import { useMonthPlan } from '../../hooks/useMonthPlan';
 import { useSavedSimulations } from '../../hooks/useSimulators';
+import { formatMoney } from '../../lib/formatters';
+import {
+  fromApiInputs,
+  reconcile,
+  simulate,
+  SIMULATIONS,
+  toApiInputs,
+  type Simulation,
+  type SimulationForm,
+  type SimulationResult,
+  type Strategy,
+} from '../../lib/simulations';
+import { cn } from '../../lib/utils';
 
-interface SimulatorCard {
-  title: string;
-  description: string;
-  icon: React.ReactNode;
-  to: string;
-  color: string;
-  bgColor: string;
-}
+/** Share of the income a loan payment should not go over */
+const USUAL_LIMIT = 35;
 
-const SIMULATOR_CARDS: SimulatorCard[] = [
-  {
-    title: 'Hipoteca',
-    description:
-      'Calcula la cuota mensual, total de intereses y tabla de amortización de tu hipoteca. Soporta hipoteca mixta.',
-    icon: <Home className="h-6 w-6" aria-hidden="true" />,
-    to: '/simulators/mortgage',
-    color: 'text-blue-600',
-    bgColor: 'bg-blue-50',
-  },
-  {
-    title: 'Préstamo personal',
-    description:
-      'Simula cualquier préstamo personal. Calcula TIN, TAE y el impacto de comisiones de apertura.',
-    icon: <CreditCard className="h-6 w-6" aria-hidden="true" />,
-    to: '/simulators/loan',
-    color: 'text-violet-600',
-    bgColor: 'bg-violet-50',
-  },
-  {
-    title: 'Inversión / Interés compuesto',
-    description:
-      'Proyecta el crecimiento de tus inversiones con aportaciones periódicas, escenarios y ajuste por inflación.',
-    icon: <TrendingUp className="h-6 w-6" aria-hidden="true" />,
-    to: '/simulators/investment',
-    color: 'text-emerald-600',
-    bgColor: 'bg-emerald-50',
-  },
-  {
-    title: 'Amortización anticipada',
-    description:
-      'Descubre cuanto ahorras haciendo un pago extra: reduce la cuota o acorta el plazo.',
-    icon: <Zap className="h-6 w-6" aria-hidden="true" />,
-    to: '/simulators/early-repayment',
-    color: 'text-amber-600',
-    bgColor: 'bg-amber-50',
-  },
-  {
-    title: 'Planificación de jubilación',
-    description:
-      'Calcula cuanto necesitas ahorrar cada mes para alcanzar la renta mensual que quieres al jubilarte.',
-    icon: <Sunset className="h-6 w-6" aria-hidden="true" />,
-    to: '/simulators/retirement',
-    color: 'text-rose-600',
-    bgColor: 'bg-rose-50',
-  },
+const STRATEGIES: { id: Strategy; label: string }[] = [
+  { id: 'reduce_term', label: 'Acabar antes' },
+  { id: 'reduce_quota', label: 'Pagar menos al mes' },
 ];
 
-export default function SimulatorsPage(): React.ReactElement {
-  const { data: saved } = useSavedSimulations();
-  const hasSaved = (saved?.length ?? 0) > 0;
+function getIncomeNote(payment: number, income: number): string {
+  const share = Math.round((payment / income) * 100);
+  return share > USUAL_LIMIT
+    ? `Es el ${share} % de tus ingresos de este mes. Pasa del ${USUAL_LIMIT} % habitual: prueba con más tiempo o menos importe.`
+    : `Es el ${share} % de tus ingresos de este mes. Lo habitual es no pasar del ${USUAL_LIMIT} %.`;
+}
+
+function Split({ split }: { split: NonNullable<SimulationResult['split']> }): React.ReactElement {
+  const total = split.reduce((sum, part) => sum + Math.max(0, part.value), 0) || 1;
+  const colors = ['bg-ink', 'bg-accent'];
+  return (
+    <div className="mt-5 max-sm:hidden">
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-pill" aria-hidden="true">
+        {split.map((part, i) => (
+          <span
+            key={part.label}
+            className={colors[i]}
+            style={{ width: `${(Math.max(0, part.value) / total) * 100}%` }}
+          />
+        ))}
+      </div>
+      <ul className="mt-3 grid gap-1.5 text-[15px]">
+        {split.map((part, i) => (
+          <li key={part.label} className="flex items-center gap-2.5">
+            <span className={cn('h-2.5 w-2.5 rounded-full', colors[i])} aria-hidden="true" />
+            <span>
+              <b className="font-semibold tabular-nums">
+                {formatMoney(part.value, 'EUR', { decimals: 'never' })}
+              </b>{' '}
+              {part.label}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Calculator({
+  simulation,
+  saved,
+}: {
+  simulation: Simulation;
+  saved: unknown;
+}): React.ReactElement {
+  const [form, setForm] = useState<SimulationForm>(() => fromApiInputs(simulation, saved));
+  const [showMore, setShowMore] = useState(false);
+  const [dialog, setDialog] = useState<'save' | 'detail' | null>(null);
+  const { plan } = useMonthPlan();
+
+  const { type, extra } = simulation;
+  const result = simulate(type, form);
+  const isExtraOpen = extra?.mode === 'optional' ? form.hasExtra : showMore;
+  const fields = isExtraOpen ? [...simulation.fields, ...extra!.fields] : simulation.fields;
+  const interest = type === 'mortgage' || type === 'loan' ? result.split?.[1] : undefined;
+  const detailLabel = result.schedule ? 'Ver cuotas' : result.projection && 'Ver año a año';
 
   return (
-    <div className="min-h-full p-4 sm:p-6 lg:p-8">
-      {/* Header */}
-      <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Simuladores financieros</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Toma decisiones informadas con nuestras calculadoras financieras avanzadas.
-          </p>
+    <div className="grid items-start gap-3 sm:gap-5 lg:grid-cols-2">
+      <section
+        aria-label="Resultado"
+        aria-live="polite"
+        className="rounded-card bg-accent-soft p-5 text-ink sm:p-7 lg:order-last"
+      >
+        <p className="text-[15px] font-semibold sm:text-lg">{result.label}</p>
+        <p className="font-display text-[46px] font-bold leading-[1.1] tracking-[-0.03em] tabular-nums [overflow-wrap:anywhere] lg:text-[60px]">
+          {result.figure}
+        </p>
+        <div className="mt-2 grid gap-2 text-[15px] leading-normal">
+          {result.payment !== undefined && !!plan && plan.income > 0 && (
+            <p>{getIncomeNote(result.payment, plan.income)}</p>
+          )}
+          {result.notes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+          {interest && (
+            <p className="sm:hidden">
+              Pagarías <b>{formatMoney(interest.value, 'EUR', { decimals: 'never' })}</b> en
+              intereses en total.
+            </p>
+          )}
         </div>
-        {hasSaved && (
-          <Link to="/simulators/saved">
-            <Button variant="outline" size="sm" className="gap-2">
-              <BookMarked className="h-4 w-4" aria-hidden="true" />
-              Simulaciones guardadas ({saved?.length})
+        {result.split && <Split split={result.split} />}
+        <div className="mt-6 flex flex-wrap gap-2.5 max-lg:hidden">
+          <Button onClick={() => setDialog('save')}>Guardar</Button>
+          {detailLabel && (
+            <Button variant="outline" onClick={() => setDialog('detail')}>
+              {detailLabel}
             </Button>
-          </Link>
+          )}
+        </div>
+      </section>
+
+      <section
+        aria-label="Datos"
+        className="grid gap-5 rounded-card bg-surface p-[18px] text-ink sm:p-7"
+      >
+        {type === 'early_repayment' && (
+          <div role="group" aria-label="Para qué" className="flex flex-wrap gap-2">
+            {STRATEGIES.map(({ id, label }) => (
+              <Chip
+                key={id}
+                active={form.strategy === id}
+                onClick={() => setForm((f) => ({ ...f, strategy: id }))}
+              >
+                {label}
+              </Chip>
+            ))}
+          </div>
+        )}
+        {fields.map((field) => (
+          <SliderField
+            key={field.key}
+            field={field}
+            value={form.values[field.key] ?? field.initial}
+            onChange={(value) =>
+              setForm((f) => ({
+                ...f,
+                values: reconcile(type, { ...f.values, [field.key]: value }, field.key),
+              }))
+            }
+          />
+        ))}
+        {extra && (
+          <Button
+            variant="quiet"
+            size="inline"
+            className="-ml-2 justify-self-start"
+            aria-expanded={isExtraOpen}
+            onClick={() =>
+              extra.mode === 'optional'
+                ? setForm((f) => ({ ...f, hasExtra: !f.hasExtra }))
+                : setShowMore((v) => !v)
+            }
+          >
+            {isExtraOpen ? extra.hide : extra.show}
+          </Button>
+        )}
+      </section>
+
+      <div className="grid gap-2.5 lg:hidden">
+        <Button size="lg" onClick={() => setDialog('save')}>
+          Guardar simulación
+        </Button>
+        {detailLabel && (
+          <Button size="lg" variant="outline" onClick={() => setDialog('detail')}>
+            {detailLabel}
+          </Button>
         )}
       </div>
 
-      {/* Cards grid */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {SIMULATOR_CARDS.map((card) => (
-          <div
-            key={card.to}
-            className="group flex flex-col rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
-          >
-            <div
-              className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl ${card.bgColor} ${card.color}`}
-            >
-              {card.icon}
-            </div>
-            <h2 className="mb-2 text-base font-semibold text-gray-900">{card.title}</h2>
-            <p className="flex-1 text-sm text-gray-500">{card.description}</p>
-            <div className="mt-5">
-              <Link to={card.to}>
-                <Button className="w-full gap-2">
-                  Abrir simulador
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </Link>
-            </div>
-          </div>
-        ))}
-      </div>
+      {dialog === 'save' && (
+        <SaveSimulationDialog
+          type={type}
+          inputs={toApiInputs(simulation, form)}
+          name={simulation.label}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'detail' && result.schedule && (
+        <ScheduleDialog
+          title={simulation.label}
+          schedule={result.schedule}
+          currency="EUR"
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'detail' && !result.schedule && result.projection && (
+        <ProjectionDialog projection={result.projection} onClose={() => setDialog(null)} />
+      )}
+    </div>
+  );
+}
 
-      {/* Saved simulations link */}
-      {hasSaved && (
-        <div className="mt-8 rounded-xl border border-gray-200 bg-gray-50 p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <BookMarked className="h-5 w-5 text-gray-400" aria-hidden="true" />
-              <div>
-                <p className="text-sm font-medium text-gray-900">
-                  Tienes {saved?.length} simulación{(saved?.length ?? 0) !== 1 ? 'es' : ''} guardada
-                  {(saved?.length ?? 0) !== 1 ? 's' : ''}
-                </p>
-                <p className="text-xs text-gray-500">
-                  Accede a ellas para retomar tus cálculos o descargar PDF.
-                </p>
-              </div>
-            </div>
-            <Link to="/simulators/saved">
-              <Button variant="outline" size="sm">
-                Ver todas
-              </Button>
-            </Link>
+export default function SimulatorsPage(): React.ReactElement {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { data: saved } = useSavedSimulations();
+  const [isChoosing, setIsChoosing] = useState(false);
+
+  const simulation = slug ? SIMULATIONS.find((s) => s.slug === slug) : SIMULATIONS[0];
+  if (!simulation) return <Navigate to="/simulators" replace />;
+
+  const savedInputs: unknown = (location.state as { savedInputs?: unknown } | null)?.savedInputs;
+  const choose = (next: Simulation): void => {
+    setIsChoosing(false);
+    navigate(`/simulators/${next.slug}`, { replace: true });
+  };
+
+  return (
+    <div className="animate-fade-in">
+      <TopBar
+        hideActionOnMobile
+        action={
+          <Button variant="outline" asChild>
+            <Link to="/simulators/saved">Guardadas{saved ? ` (${saved.length})` : ''}</Link>
+          </Button>
+        }
+      />
+      <div className="px-4 pb-10 lg:px-11">
+        <div className="max-sm:hidden">
+          <h2 className="mb-4 mt-2 font-display text-[26px] font-semibold leading-[1.3] tracking-[-0.02em]">
+            ¿Qué quieres calcular?
+          </h2>
+          <div role="group" aria-label="Cálculo" className="mb-[22px] flex flex-wrap gap-2">
+            {SIMULATIONS.map((s) => (
+              <Chip key={s.slug} active={s === simulation} onClick={() => choose(s)}>
+                {s.label}
+              </Chip>
+            ))}
           </div>
         </div>
-      )}
+        <div className="mb-4 flex items-center justify-between gap-4 pl-1 sm:hidden">
+          <h2 className="font-display text-xl font-semibold leading-[1.2] tracking-[-0.02em]">
+            {simulation.label}
+          </h2>
+          <Button variant="quiet" size="inline" onClick={() => setIsChoosing(true)}>
+            Calcular otra cosa
+          </Button>
+        </div>
+
+        {/* A new calculation starts from its own values */}
+        <Calculator
+          key={`${simulation.slug}-${location.key}`}
+          simulation={simulation}
+          saved={savedInputs}
+        />
+        {!!saved?.length && (
+          <Button variant="quiet" className="mt-2 w-full sm:hidden" asChild>
+            <Link to="/simulators/saved">Ver guardadas ({saved.length})</Link>
+          </Button>
+        )}
+      </div>
+
+      <Dialog open={isChoosing} onOpenChange={setIsChoosing}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>¿Qué quieres calcular?</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-2">
+            {SIMULATIONS.map((s) => (
+              <Chip key={s.slug} active={s === simulation} onClick={() => choose(s)}>
+                {s.label}
+              </Chip>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

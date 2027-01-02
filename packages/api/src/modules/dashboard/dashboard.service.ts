@@ -314,14 +314,17 @@ export async function getSpendingByCategory(
   userId: string,
   from: Date,
   to: Date,
+  includeUncategorized = false,
 ): Promise<CategorySpending[]> {
-  const rawItems = await repoSpendingByCategory(userId, from, to);
+  const rawItems = await repoSpendingByCategory(userId, from, to, includeUncategorized);
   if (rawItems.length === 0) return [];
 
   const totalSpend = rawItems.reduce((sum, item) => sum + item.total, 0);
 
   // Fetch category metadata in a single query
-  const categoryIds = rawItems.map((item) => new mongoose.Types.ObjectId(item.categoryId));
+  const categoryIds = rawItems
+    .filter((item) => item.categoryId !== '')
+    .map((item) => new mongoose.Types.ObjectId(item.categoryId));
   const categories = await CategoryModel.find({ _id: { $in: categoryIds } })
     .select('name color icon')
     .lean()
@@ -334,7 +337,7 @@ export async function getSpendingByCategory(
       const cat = catMap.get(item.categoryId);
       return {
         categoryId: item.categoryId,
-        name: cat?.name ?? 'Unknown',
+        name: cat?.name ?? (item.categoryId === '' ? 'Sin categoría' : 'Unknown'),
         color: cat?.color ?? '#888888',
         icon: cat?.icon ?? 'circle',
         total: item.total,

@@ -4,10 +4,12 @@ import { useEffect } from 'react';
 import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import { useCreateAccount, useUpdateAccount } from '../../hooks/useAccounts';
+import { useArchiveAccount, useCreateAccount, useUpdateAccount } from '../../hooks/useAccounts';
 import { useCurrencyConverter } from '../../hooks/useCurrency';
+import { getApiErrorMessage } from '../../lib/apiError';
 import { getAccountTypeLabel } from '../../lib/formatters';
 import type { Account } from '../../types/api';
+import { DeleteAction } from '../plan/DeleteAction';
 import { Button } from '../ui/button';
 import {
   Dialog,
@@ -77,16 +79,19 @@ interface AccountFormDialogProps {
   account?: Account;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onArchived?: () => void;
 }
 
 export function AccountFormDialog({
   account,
   open,
   onOpenChange,
+  onArchived,
 }: AccountFormDialogProps): React.ReactElement {
   const isEdit = Boolean(account);
   const createAccount = useCreateAccount();
   const updateAccount = useUpdateAccount();
+  const archiveAccount = useArchiveAccount();
   const { convert, baseCurrency } = useCurrencyConverter();
 
   const form = useForm<AccountFormValues>({
@@ -144,20 +149,20 @@ export function AccountFormDialog({
 
   const isPending = createAccount.isPending || updateAccount.isPending;
 
-  function onSubmit(values: AccountFormValues): void {
-    // Convert euros to cents before sending to backend
-    const payload = {
-      ...values,
-      initialBalance: Math.round(values.initialBalance * 100),
-    };
+  const error = createAccount.error ?? updateAccount.error ?? archiveAccount.error;
 
+  function onSubmit({ initialBalance, ...values }: AccountFormValues): void {
     if (isEdit && account) {
       updateAccount.mutate(
-        { id: account._id, data: payload },
+        { id: account._id, data: values },
         { onSuccess: () => onOpenChange(false) },
       );
     } else {
-      createAccount.mutate(payload, { onSuccess: () => onOpenChange(false) });
+      createAccount.mutate(
+        // The API works in cents
+        { ...values, initialBalance: Math.round(initialBalance * 100) },
+        { onSuccess: () => onOpenChange(false) },
+      );
     }
   }
 
@@ -229,34 +234,36 @@ export function AccountFormDialog({
               />
             </div>
 
-            {/* Initial balance */}
-            <FormField
-              control={form.control}
-              name="initialBalance"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Saldo inicial *</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="0.00"
-                      {...field}
-                      onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                    />
-                  </FormControl>
-                  {showConversion && (
-                    <p className="text-xs text-gray-500 mt-1">
-                      {convertedBalance !== null
-                        ? `≈ ${convertedBalance.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${baseCurrency} (tipo de cambio aproximado)`
-                        : 'Calculando conversión...'}
-                    </p>
-                  )}
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* Initial balance: afterwards it changes with "Ajustar saldo" */}
+            {!isEdit && (
+              <FormField
+                control={form.control}
+                name="initialBalance"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Saldo inicial *</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        {...field}
+                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                      />
+                    </FormControl>
+                    {showConversion && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        {convertedBalance !== null
+                          ? `≈ ${convertedBalance.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${baseCurrency} (tipo de cambio aproximado)`
+                          : 'Calculando conversión...'}
+                      </p>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
             {/* Institution */}
             <FormField
@@ -282,7 +289,7 @@ export function AccountFormDialog({
                   <FormLabel>Notas (opcional)</FormLabel>
                   <FormControl>
                     <textarea
-                      className="flex min-h-[80px] w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="flex min-h-[80px] w-full rounded-[10px] border border-field-line bg-surface px-3.5 py-2.5 text-[15px] placeholder:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                       placeholder="Notas adicionales..."
                       {...field}
                     />
@@ -307,9 +314,7 @@ export function AccountFormDialog({
                           type="button"
                           onClick={() => field.onChange(color)}
                           className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1 ${
-                            field.value === color
-                              ? 'border-gray-900 scale-110'
-                              : 'border-transparent'
+                            field.value === color ? 'border-ink scale-110' : 'border-transparent'
                           }`}
                           style={{ backgroundColor: color }}
                           aria-label={`Color ${color}`}
@@ -345,7 +350,33 @@ export function AccountFormDialog({
               )}
             />
 
+            {error && (
+              <p role="alert" className="text-[15px] font-semibold text-danger">
+                {getApiErrorMessage(error)}
+              </p>
+            )}
+
             <DialogFooter>
+              {account && (
+                <DeleteAction
+                  label="Archivar"
+                  what={`«${account.name}»`}
+                  description={
+                    account.type === 'investment' || account.type === 'crypto'
+                      ? 'Dejará de salir en tus cuentas. Se conservan sus movimientos, y sus inversiones siguen contando en tu patrimonio.'
+                      : 'Dejará de salir en tus cuentas y de contar en tu patrimonio. Se conservan sus movimientos.'
+                  }
+                  isPending={archiveAccount.isPending}
+                  onDelete={() =>
+                    archiveAccount.mutate(account._id, {
+                      onSuccess: () => {
+                        onOpenChange(false);
+                        onArchived?.();
+                      },
+                    })
+                  }
+                />
+              )}
               <DialogClose asChild>
                 <Button type="button" variant="outline">
                   Cancelar

@@ -3,9 +3,10 @@ import { useEffect } from 'react';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { useCreateDebt, useUpdateDebt } from '../../hooks/useDebts';
+import { useCreateDebt, useDeleteDebt, useUpdateDebt } from '../../hooks/useDebts';
 import { cn } from '../../lib/utils';
 import type { Debt, DebtType } from '../../types/api';
+import { DeleteAction } from '../plan/DeleteAction';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../ui/dialog';
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '../ui/form';
@@ -65,6 +66,7 @@ export function DebtFormDialog({
   const isEditing = Boolean(debt);
   const createDebt = useCreateDebt();
   const updateDebt = useUpdateDebt();
+  const deleteDebt = useDeleteDebt();
 
   const form = useForm<DebtFormValues>({
     resolver: zodResolver(debtFormSchema),
@@ -194,7 +196,7 @@ export function DebtFormDialog({
                 name="originalAmount"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Deuda original</FormLabel>
+                    <FormLabel>Importe inicial</FormLabel>
                     <FormControl>
                       <Input
                         type="number"
@@ -218,7 +220,7 @@ export function DebtFormDialog({
                 name="currentBalance"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Saldo actual</FormLabel>
+                    <FormLabel>Lo que falta por pagar</FormLabel>
                     <FormControl>
                       <Input
                         type="number"
@@ -269,7 +271,7 @@ export function DebtFormDialog({
                 name="minimumPayment"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Pago mínimo/mes</FormLabel>
+                    <FormLabel>Cuota al mes</FormLabel>
                     <FormControl>
                       <Input
                         type="number"
@@ -357,6 +359,16 @@ export function DebtFormDialog({
             />
 
             <DialogFooter>
+              {debt && (
+                <DeleteAction
+                  what={`la deuda «${debt.name}»`}
+                  description="Dejará de contar en tu patrimonio. Tus movimientos no cambian."
+                  isPending={deleteDebt.isPending}
+                  onDelete={() =>
+                    deleteDebt.mutate(debt._id, { onSuccess: () => onOpenChange(false) })
+                  }
+                />
+              )}
               <Button
                 type="button"
                 variant="outline"

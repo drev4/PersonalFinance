@@ -711,6 +711,72 @@ describe('getTransactions() — filters', () => {
     expect(result.data[0]!.accountId.toHexString()).toBe(accountId);
   });
 
+  it.each(['24,80', '24.8', '−24,80 €'])('finds movements by amount: %s', async (search) => {
+    await createTx({ amount: 2480, description: 'Market' });
+    await createTx({ amount: 9900, description: 'Bar 24,80' });
+    await createTx({ amount: 2400, description: 'Other' });
+
+    const result = await getTransactions(FAKE_USER_ID, { search });
+    const found = result.data.map((tx) => tx.description);
+    expect(found).toContain('Market');
+    expect(found).not.toContain('Other');
+  });
+
+  it('reads the dot of a grouped amount as thousands', async () => {
+    await createTx({ amount: 120000, description: 'Rent' });
+    await createTx({ amount: 120, description: 'Coffee' });
+
+    const result = await getTransactions(FAKE_USER_ID, { search: '1.200' });
+    expect(result.data.map((tx) => tx.description)).toEqual(['Rent']);
+  });
+
+  it('pages through movements of the same day without repeating any', async () => {
+    const date = new Date('2024-06-01');
+    for (let i = 0; i < 6; i++) await createTx({ date, description: `Tx ${i}` });
+
+    const pages = await Promise.all(
+      [1, 2, 3].map((page) => getTransactions(FAKE_USER_ID, { page, limit: 2 })),
+    );
+    expect(new Set(pages.flatMap((p) => p.data.map((tx) => tx.description))).size).toBe(6);
+  });
+
+  it('filters the income and expenses without a category', async () => {
+    const [from, to] = [await makeAccount(), await makeAccount()];
+    const base = {
+      userId: FAKE_USER_ID,
+      accountId: from._id.toHexString(),
+      currency: 'EUR',
+      date: new Date('2024-05-01'),
+    };
+    await createTransaction(FAKE_USER_ID, {
+      ...base,
+      type: 'expense',
+      amount: 100,
+      description: 'Classified',
+      categoryId: new mongoose.Types.ObjectId().toHexString(),
+    });
+    await createTransaction(FAKE_USER_ID, {
+      ...base,
+      type: 'expense',
+      amount: 200,
+      description: 'Unclassified',
+    });
+    // Transfers never have a category, so there is nothing to review in them
+    await createTransfer(FAKE_USER_ID, {
+      fromAccountId: from._id.toHexString(),
+      toAccountId: to._id.toHexString(),
+      amount: 300,
+      date: base.date,
+      description: 'Transfer',
+    });
+
+    const result = await getTransactions(FAKE_USER_ID, {
+      uncategorized: true,
+      from: new Date('2024-05-01'),
+    });
+    expect(result.data.map((tx) => tx.description)).toEqual(['Unclassified']);
+  });
+
   it('paginates correctly', async () => {
     for (let i = 0; i < 5; i++) {
       await createTx({ description: `Transaction ${i}` });

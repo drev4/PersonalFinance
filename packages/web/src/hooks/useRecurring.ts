@@ -6,7 +6,11 @@ import {
   updateRecurring,
   deleteRecurring,
 } from '../api/recurring.api';
-import type { RecurringTransaction, CreateRecurringDTO, UpdateRecurringDTO } from '../api/recurring.api';
+import type {
+  RecurringTransaction,
+  CreateRecurringDTO,
+  UpdateRecurringDTO,
+} from '../api/recurring.api';
 
 const STALE_TIME = 1000 * 60 * 2;
 
@@ -15,7 +19,11 @@ export const recurringKeys = {
   lists: () => [...recurringKeys.all, 'list'] as const,
 };
 
-export function useCreateRecurring(): UseMutationResult<RecurringTransaction, Error, CreateRecurringDTO> {
+export function useCreateRecurring(): UseMutationResult<
+  RecurringTransaction,
+  Error,
+  CreateRecurringDTO
+> {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createRecurring,

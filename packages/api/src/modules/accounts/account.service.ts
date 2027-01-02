@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import { pino } from 'pino';
+import { convertWithRates, getRates } from '../../services/currency.service.js';
 import { invalidateNetWorthCache } from '../dashboard/dashboard.service.js';
 import type { ITransaction } from '../transactions/transaction.model.js';
 import { TransactionModel } from '../transactions/transaction.model.js';
@@ -16,6 +18,8 @@ import {
   type NetWorthSummary,
 } from './account.repository.js';
 
+const logger = pino({ name: 'account.service' });
+
 export class AccountError extends Error {
   constructor(
     public readonly code: string,
@@ -27,82 +31,73 @@ export class AccountError extends Error {
   }
 }
 
-export async function getUserAccounts(userId: string): Promise<IAccount[]> {
-  const accounts = await findByUser(userId);
+/**
+ * Value of the holdings of each investment or crypto account, by account id, in cents of the
+ * account's currency. Accounts without holdings are left out.
+ */
+async function getHoldingsValue(
+  userId: string,
+  accounts: IAccount[],
+): Promise<Map<string, number>> {
+  const totals = new Map<string, number>();
+  const currencies = new Map(
+    accounts
+      .filter((acc) => acc.type === 'investment' || acc.type === 'crypto')
+      .map((acc) => [acc._id.toHexString(), acc.currency.toUpperCase()]),
+  );
+  if (currencies.size === 0) return totals;
 
-  // For investment and crypto accounts, we want to include the current total
-  // value of holdings in the balance shown to the user.
-  try {
-    const { HoldingModel } = await import('../holdings/holding.model.js');
+  const { HoldingModel } = await import('../holdings/holding.model.js');
+  const holdings = await HoldingModel.find({
+    userId: new mongoose.Types.ObjectId(userId),
+    accountId: { $in: [...currencies.keys()].map((id) => new mongoose.Types.ObjectId(id)) },
+  })
+    .lean()
+    .exec();
 
-    // Fetch all holdings for these accounts
-    const holdings = await HoldingModel.find({
-      userId: new mongoose.Types.ObjectId(userId),
-    })
-      .lean()
-      .exec();
-
-    // Map holdings to account totals
-    const holdingTotals = new Map<string, number>();
-    for (const h of holdings) {
-      const accId = h.accountId.toHexString();
-      const qty = parseFloat(h.quantity);
-      const price = h.currentPrice ?? 0;
-      const value = Math.round(qty * price);
-
-      holdingTotals.set(accId, (holdingTotals.get(accId) ?? 0) + value);
-    }
-
-    // Enrich account objects (as plain objects to avoid Mongoose doc issues)
-    return accounts.map((acc) => {
-      const accId = acc._id.toHexString();
-      if ((acc.type === 'investment' || acc.type === 'crypto') && holdingTotals.has(accId)) {
-        // Return a shallow copy of the doc with the enriched balance
-        const doc = acc.toObject ? acc.toObject() : acc;
-        return {
-          ...doc,
-          currentBalance: doc.currentBalance + (holdingTotals.get(accId) ?? 0),
-        } as unknown as IAccount;
+  for (const h of holdings) {
+    const accountId = h.accountId.toHexString();
+    const from = (h.currency ?? '').toUpperCase();
+    const to = currencies.get(accountId) ?? from;
+    let value = Math.round(parseFloat(h.quantity) * (h.currentPrice ?? 0));
+    if (from !== to && value !== 0) {
+      try {
+        value = convertWithRates(value, from, to, await getRates(to));
+      } catch (err) {
+        logger.warn({ err, from, to }, 'Failed to fetch exchange rates; holding left unconverted');
       }
-      return acc;
+    }
+    totals.set(accountId, (totals.get(accountId) ?? 0) + value);
+  }
+  return totals;
+}
+
+/** Adds the value of their holdings to the balance of investment and crypto accounts. */
+async function withHoldings(userId: string, accounts: IAccount[]): Promise<IAccount[]> {
+  try {
+    const totals = await getHoldingsValue(userId, accounts);
+    return accounts.map((acc) => {
+      const value = totals.get(acc._id.toHexString());
+      if (value === undefined) return acc;
+      // A plain copy, so the stored balance is not touched
+      const doc = acc.toObject ? acc.toObject() : acc;
+      return { ...doc, currentBalance: doc.currentBalance + value } as unknown as IAccount;
     });
-  } catch {
-    // Fallback to raw accounts if enrichment fails
+  } catch (err) {
+    logger.warn({ err, userId }, 'Failed to add the holdings to the account balances');
     return accounts;
   }
+}
+
+export async function getUserAccounts(userId: string): Promise<IAccount[]> {
+  return withHoldings(userId, await findByUser(userId));
 }
 
 export async function getAccountById(userId: string, accountId: string): Promise<IAccount | null> {
   const account = await findById(accountId, userId);
   if (!account) return null;
-
-  if (account.type !== 'investment' && account.type !== 'crypto') {
-    return account;
-  }
-
-  try {
-    const { HoldingModel } = await import('../holdings/holding.model.js');
-    const holdings = await HoldingModel.find({
-      userId: new mongoose.Types.ObjectId(userId),
-      accountId: new mongoose.Types.ObjectId(accountId),
-    })
-      .lean()
-      .exec();
-
-    const holdingsTotal = holdings.reduce((sum, h) => {
-      const qty = parseFloat(h.quantity);
-      const price = h.currentPrice ?? 0;
-      return sum + Math.round(qty * price);
-    }, 0);
-
-    const doc = account.toObject ? account.toObject() : account;
-    return {
-      ...doc,
-      currentBalance: doc.currentBalance + holdingsTotal,
-    } as unknown as IAccount;
-  } catch {
-    return account;
-  }
+  const [enriched] = await withHoldings(userId, [account]);
+  return enriched ?? account;
 }
 
 export async function createAccount(userId: string, dto: CreateAccountDTO): Promise<IAccount> {
@@ -140,7 +135,10 @@ export async function adjustBalance(
     throw new AccountError('ACCOUNT_NOT_FOUND', 'Account not found', 404);
   }
 
-  const diff = newBalance - account.currentBalance;
+  // The balance people see, and type here, includes the holdings; the stored one does not
+  const holdingsValue = (await getHoldingsValue(userId, [account])).get(accountId) ?? 0;
+  const storedBalance = newBalance - holdingsValue;
+  const diff = storedBalance - account.currentBalance;
 
   const session = await mongoose.startSession();
   let updatedAccount: IAccount;
@@ -148,7 +146,7 @@ export async function adjustBalance(
 
   try {
     await session.withTransaction(async () => {
-      await updateBalance(accountId, userId, newBalance, session);
+      await updateBalance(accountId, userId, storedBalance, session);
 
       const freshAccount = await findById(accountId, userId, session);
       if (freshAccount === null) {
@@ -175,7 +173,8 @@ export async function adjustBalance(
   }
 
   void invalidateNetWorthCache(userId);
-  return { account: updatedAccount!, transaction: adjustmentTx! };
+  const [enriched] = await withHoldings(userId, [updatedAccount!]);
+  return { account: enriched ?? updatedAccount!, transaction: adjustmentTx! };
 }
 
 export async function archiveAccount(userId: string, accountId: string): Promise<void> {

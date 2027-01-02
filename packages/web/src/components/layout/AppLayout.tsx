@@ -1,453 +1,203 @@
-import {
-  BarChart2,
-  CreditCard,
-  Home,
-  List,
-  LogOut,
-  Menu,
-  Moon,
-  PiggyBank,
-  Search,
-  Sun,
-  Tag,
-  Target,
-  TrendingDown,
-  TrendingUp,
-  User,
-  Wand2,
-  X,
-  Calculator,
-  Plug,
-  Bell,
-} from 'lucide-react';
-import { Suspense, useEffect, useState } from 'react';
+import { Plus, Search } from 'lucide-react';
+import { Suspense, useEffect } from 'react';
 import type React from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
-import { updateMe } from '../../api/auth.api';
-import { useLogout, useMe } from '../../hooks/useAuth';
+import { Link, Outlet, useLocation } from 'react-router-dom';
+import { useMe } from '../../hooks/useAuth';
+import { findLocation, SECTIONS, type Section } from '../../lib/navigation';
 import { cn } from '../../lib/utils';
-import { useAuthStore } from '../../stores/authStore';
-import { useThemeStore } from '../../stores/themeStore';
 import { useUiStore } from '../../stores/uiStore';
-import { NotificationBell } from '../notifications/NotificationBell';
 import { CommandPalette } from '../search/CommandPalette';
-import { LanguageSelector } from '../ui/language-selector';
+import { QuickAddDialog } from '../transactions/QuickAddDialog';
+import { UserAvatar, useDisplayName } from './UserAvatar';
 
-interface NavItem {
-  to: string;
-  icon: React.ReactNode;
-  label: string;
+const FOCUS =
+  'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-accent';
+
+function itemClass(isCurrent: boolean): string {
+  return cn(
+    'flex min-h-[46px] w-full items-center gap-3 rounded-[14px] px-3 text-left text-[15px] transition-colors',
+    FOCUS,
+    isCurrent ? 'bg-accent-soft font-semibold text-accent' : 'font-medium text-ink hover:bg-sunken',
+  );
 }
 
-const NAV_MAIN: NavItem[] = [
-  { to: '/dashboard', icon: <Home size={18} aria-hidden="true" />, label: 'Inicio' },
-  { to: '/transactions', icon: <List size={18} aria-hidden="true" />, label: 'Movimientos' },
-  { to: '/reports', icon: <BarChart2 size={18} aria-hidden="true" />, label: 'Estadísticas' },
-  { to: '/accounts', icon: <CreditCard size={18} aria-hidden="true" />, label: 'Cuentas' },
-  { to: '/goals', icon: <Target size={18} aria-hidden="true" />, label: 'Metas' },
-  { to: '/budgets', icon: <PiggyBank size={18} aria-hidden="true" />, label: 'Presupuestos' },
-  { to: '/settings/profile', icon: <User size={18} aria-hidden="true" />, label: 'Perfil' },
-];
-
-const NAV_TOOLS: NavItem[] = [
-  { to: '/holdings', icon: <TrendingUp size={15} aria-hidden="true" />, label: 'Inversiones' },
-  { to: '/simulators', icon: <Calculator size={15} aria-hidden="true" />, label: 'Simuladores' },
-  { to: '/debts', icon: <TrendingDown size={15} aria-hidden="true" />, label: 'Deudas' },
-  { to: '/settings/categories', icon: <Tag size={15} aria-hidden="true" />, label: 'Categorías' },
-  {
-    to: '/settings/category-rules',
-    icon: <Wand2 size={15} aria-hidden="true" />,
-    label: 'Reglas de categorías',
-  },
-  {
-    to: '/settings/integrations',
-    icon: <Plug size={15} aria-hidden="true" />,
-    label: 'Integraciones',
-  },
-  { to: '/notifications', icon: <Bell size={15} aria-hidden="true" />, label: 'Notificaciones' },
-];
-
-function getInitials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase();
+interface NavigationProps {
+  current: Section | undefined;
+  isSettings: boolean;
 }
 
-interface SidebarProps {
-  open: boolean;
-  onClose: () => void;
-  theme: 'light' | 'dark';
-  onThemeToggle: () => void;
-}
-
-function Sidebar({ open, onClose, theme, onThemeToggle }: SidebarProps): React.ReactElement {
-  const user = useAuthStore((state) => state.user);
-  const logoutMutation = useLogout();
-
-  const displayName = user?.name || user?.email || 'Usuario';
-  const initials = getInitials(displayName);
-
-  function handleLogout(): void {
-    logoutMutation.mutate();
-  }
+function Sidebar({ current, isSettings }: NavigationProps): React.ReactElement {
+  const openPalette = useUiStore((s) => s.openPalette);
+  const openAdd = useUiStore((s) => s.openAdd);
+  const displayName = useDisplayName();
 
   return (
-    <aside
-      className={cn(
-        'fixed inset-y-0 left-0 z-30 flex flex-col transition-transform duration-300',
-        'lg:static lg:translate-x-0',
-        open ? 'translate-x-0' : '-translate-x-full',
-      )}
-      style={{
-        width: 260,
-        background: 'var(--surface)',
-        borderRight: '0.5px solid var(--hairline)',
-        padding: '24px 16px',
-      }}
-      aria-label="Navegación principal"
-    >
-      {/* Header: avatar + nombre + cierre mobile */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3 min-w-0">
-          <div
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 10,
-              background: 'linear-gradient(135deg, #C4FF3D, #94C42A)',
-              color: '#0A0A0A',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 700,
-              fontSize: 13,
-              flexShrink: 0,
-            }}
-            aria-hidden="true"
-          >
-            {initials}
-          </div>
-          <div className="min-w-0">
-            <p
-              className="truncate font-medium"
-              style={{ fontSize: 14, color: 'var(--text)', lineHeight: 1.3 }}
-            >
-              {displayName}
-            </p>
-            {user?.name && (
-              <p
-                className="truncate"
-                style={{ fontSize: 11, color: 'var(--text-3)', lineHeight: 1.3 }}
-              >
-                {user.email}
-              </p>
-            )}
-          </div>
-        </div>
-        <button
-          onClick={onClose}
-          className="flex lg:hidden"
-          style={{
-            width: 28,
-            height: 28,
-            borderRadius: 8,
-            background: 'var(--surface-2)',
-            border: '0.5px solid var(--hairline)',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--text-3)',
-            cursor: 'pointer',
-            flexShrink: 0,
-          }}
-          aria-label="Cerrar menú"
-        >
-          <X size={14} aria-hidden="true" />
-        </button>
+    <aside className="hidden w-[236px] shrink-0 flex-col overflow-y-auto border-r border-line px-4 pb-5 pt-7 lg:flex">
+      <div className="px-3 pb-[22px] font-display text-2xl font-bold leading-normal tracking-[-0.02em]">
+        Finanzas
       </div>
 
-      {/* Nav principal */}
-      <nav className="flex-1 overflow-y-auto" aria-label="Menú de navegación">
-        <div className="space-y-0.5">
-          {NAV_MAIN.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={onClose}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-3 transition-colors',
-                  isActive ? 'nav-item-active' : 'nav-item-inactive',
-                )
-              }
-              style={({ isActive }) => ({
-                padding: '10px 12px',
-                borderRadius: 10,
-                fontSize: 14,
-                fontWeight: 500,
-                textDecoration: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                background: isActive ? 'var(--surface-3)' : 'transparent',
-                border: isActive ? '0.5px solid var(--hairline-strong)' : '0.5px solid transparent',
-                color: isActive ? 'var(--text)' : 'var(--text-2)',
-              })}
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    style={{
-                      color: isActive ? 'var(--accent)' : 'var(--text-3)',
-                      display: 'flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    {item.icon}
-                  </span>
-                  <span>{item.label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
-        </div>
+      <button
+        type="button"
+        onClick={() => openAdd()}
+        aria-keyshortcuts="n"
+        className={cn(
+          'flex min-h-12 items-center gap-2.5 rounded-pill bg-accent px-4 text-[15px] font-semibold text-on-accent transition hover:brightness-95',
+          FOCUS,
+        )}
+      >
+        <Plus size={18} aria-hidden="true" />
+        Añadir
+        <kbd className="ml-auto font-sans text-[13px] font-medium opacity-80" aria-hidden="true">
+          N
+        </kbd>
+      </button>
 
-        {/* Separador */}
-        <div style={{ height: '0.5px', background: 'var(--hairline)', margin: '16px 4px' }} />
-
-        {/* Herramientas */}
-        <p
-          style={{
-            fontSize: 10,
-            fontWeight: 600,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            color: 'var(--text-4)',
-            padding: '0 4px 6px',
-          }}
-        >
-          Herramientas
-        </p>
-        <div className="space-y-0.5">
-          {NAV_TOOLS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={onClose}
-              style={({ isActive }) => ({
-                padding: '7px 12px',
-                borderRadius: 8,
-                fontSize: 12,
-                fontWeight: 500,
-                textDecoration: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                background: isActive ? 'var(--surface-2)' : 'transparent',
-                color: isActive ? 'var(--text-2)' : 'var(--text-3)',
-              })}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
-        </div>
+      <nav className="mt-[22px] flex flex-col gap-1" aria-label="Principal">
+        {SECTIONS.map((section) => (
+          <Link
+            key={section.label}
+            to={section.tabs[0].to}
+            aria-current={section === current ? 'true' : undefined}
+            className={itemClass(section === current)}
+          >
+            <section.icon size={20} strokeWidth={1.75} aria-hidden="true" />
+            {section.label}
+          </Link>
+        ))}
       </nav>
 
-      {/* Bottom: theme toggle + idioma + logout */}
-      <div style={{ marginTop: 'auto', paddingTop: 16, borderTop: '0.5px solid var(--hairline)' }}>
-        <div className="flex items-center justify-between mb-3">
-          <LanguageSelector />
-          <button
-            type="button"
-            onClick={onThemeToggle}
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 8,
-              background: 'var(--surface-2)',
-              border: '0.5px solid var(--hairline)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text-3)',
-              cursor: 'pointer',
-            }}
-            aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-          >
-            {theme === 'dark' ? (
-              <Sun size={14} aria-hidden="true" />
-            ) : (
-              <Moon size={14} aria-hidden="true" />
-            )}
-          </button>
-        </div>
-        <button
-          onClick={handleLogout}
-          disabled={logoutMutation.isPending}
-          className="w-full flex items-center gap-3 transition-colors"
-          style={{
-            padding: '10px 12px',
-            borderRadius: 10,
-            fontSize: 14,
-            fontWeight: 500,
-            background: 'transparent',
-            border: '0.5px solid transparent',
-            color: 'var(--negative)',
-            cursor: logoutMutation.isPending ? 'not-allowed' : 'pointer',
-            opacity: logoutMutation.isPending ? 0.6 : 1,
-          }}
-        >
-          <LogOut size={16} aria-hidden="true" />
-          {logoutMutation.isPending ? 'Cerrando sesión...' : 'Cerrar sesión'}
+      <div className="mt-auto flex flex-col gap-1 pt-6">
+        <button type="button" onClick={openPalette} className={itemClass(false)}>
+          <Search size={20} strokeWidth={1.75} aria-hidden="true" />
+          Buscar
+          <kbd className="ml-auto font-sans text-[13px] opacity-80" aria-hidden="true">
+            ⌘K
+          </kbd>
         </button>
+        <Link
+          to="/settings"
+          aria-label={`Ajustes de ${displayName}`}
+          aria-current={isSettings ? 'true' : undefined}
+          className={itemClass(isSettings)}
+        >
+          <UserAvatar className="-ml-1 h-7 w-7 text-[11px]" />
+          <span className="truncate">{displayName}</span>
+        </Link>
       </div>
     </aside>
   );
 }
 
+/** Bottom bar on small screens: the same four destinations, with Añadir within thumb reach. */
+function TabBar({ current }: Pick<NavigationProps, 'current'>): React.ReactElement {
+  const openAdd = useUiStore((s) => s.openAdd);
+
+  const links = SECTIONS.map((section) => (
+    <Link
+      key={section.label}
+      to={section.tabs[0].to}
+      aria-current={section === current ? 'true' : undefined}
+      className={cn(
+        'flex min-h-12 flex-col items-center justify-center gap-1.5 rounded-[10px] text-[11.5px] leading-none',
+        FOCUS,
+        section === current ? 'font-bold text-accent' : 'font-medium text-ink-2',
+      )}
+    >
+      <section.icon size={22} strokeWidth={1.75} aria-hidden="true" />
+      {section.label}
+    </Link>
+  ));
+  links.splice(
+    2,
+    0,
+    <button
+      key="add"
+      type="button"
+      onClick={() => openAdd()}
+      aria-label="Añadir movimiento"
+      className={cn(
+        'grid h-[52px] w-[52px] place-items-center justify-self-center rounded-full bg-accent text-on-accent',
+        FOCUS,
+      )}
+    >
+      <Plus size={26} strokeWidth={1.75} aria-hidden="true" />
+    </button>,
+  );
+
+  return (
+    <nav
+      aria-label="Principal"
+      className="grid shrink-0 grid-cols-5 items-center border-t border-line bg-surface px-1.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden"
+    >
+      {links}
+    </nav>
+  );
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+  );
+}
+
 export default function AppLayout(): React.ReactElement {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const paletteOpen = useUiStore((s) => s.paletteOpen);
-  const openPalette = useUiStore((s) => s.openPalette);
   const closePalette = useUiStore((s) => s.closePalette);
   const togglePalette = useUiStore((s) => s.togglePalette);
-  const theme = useThemeStore((s) => s.theme);
-  const setTheme = useThemeStore((s) => s.setTheme);
-  const setAuth = useAuthStore((s) => s.setAuth);
-  const accessToken = useAuthStore((s) => s.accessToken);
+  const openAdd = useUiStore((s) => s.openAdd);
+  const { pathname } = useLocation();
+  const { section } = findLocation(pathname);
   useMe(); // Sincroniza baseCurrency, locale y otros cambios de perfil hechos desde mobile
 
-  function handleThemeToggle(): void {
-    const newTheme: 'light' | 'dark' = theme === 'light' ? 'dark' : 'light';
-    setTheme(newTheme);
-    void updateMe({ preferences: { theme: newTheme } })
-      .then((updated) => {
-        if (accessToken) setAuth(updated, accessToken);
-      })
-      .catch(() => {});
-  }
-
-  // Global ⌘K / Ctrl+K shortcut
+  // ⌘K / Ctrl+K searches, N adds
   useEffect(() => {
     function handler(e: KeyboardEvent): void {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      const hasModifier = e.metaKey || e.ctrlKey;
+      if (hasModifier && e.key === 'k') {
         e.preventDefault();
         togglePalette();
+        return;
+      }
+      const isBusy = isTyping(e.target) || document.querySelector('[role="dialog"]') !== null;
+      if (e.key.toLowerCase() === 'n' && !hasModifier && !e.altKey && !e.repeat && !isBusy) {
+        e.preventDefault(); // otherwise the letter ends up in the amount field
+        openAdd();
       }
     }
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [togglePalette]);
+  }, [togglePalette, openAdd]);
 
   return (
-    <div className="flex h-screen" style={{ background: 'var(--bg)' }}>
-      {/* Mobile overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-20 lg:hidden"
-          style={{ background: 'rgba(0,0,0,0.45)' }}
-          onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
+    <div className="flex h-dvh bg-ground text-ink">
+      <Sidebar current={section} isSettings={pathname.startsWith('/settings')} />
 
-      <Sidebar
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        theme={theme}
-        onThemeToggle={handleThemeToggle}
-      />
-
-      {/* Main area */}
-      <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Mobile top bar */}
-        <header
-          className="flex lg:hidden items-center justify-between px-4"
-          style={{
-            height: 56,
-            background: 'var(--surface)',
-            borderBottom: '0.5px solid var(--hairline)',
-          }}
-        >
-          <button
-            onClick={() => setSidebarOpen(true)}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: 'var(--surface-2)',
-              border: '0.5px solid var(--hairline)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text-3)',
-              cursor: 'pointer',
-            }}
-            aria-label="Abrir menú"
-            aria-expanded={sidebarOpen}
-          >
-            <Menu size={18} aria-hidden="true" />
-          </button>
-          <span
-            style={{
-              fontSize: 16,
-              fontWeight: 600,
-              color: 'var(--text)',
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Finanzas
-          </span>
-          <div className="flex items-center gap-1">
-            <NotificationBell />
-            <button
-              type="button"
-              onClick={openPalette}
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                background: 'var(--surface-2)',
-                border: '0.5px solid var(--hairline)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--text-3)',
-                cursor: 'pointer',
-              }}
-              aria-label="Buscar (⌘K)"
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main id="main-content" className="flex-1 overflow-y-auto focus:outline-none" tabIndex={-1}>
+          <div className="mx-auto h-full max-w-[1320px]">
+            {/* Lazy pages load here, so the navigation never disappears */}
+            <Suspense
+              fallback={
+                <div
+                  className="flex justify-center py-24"
+                  role="status"
+                  aria-label="Cargando página"
+                >
+                  <div className="h-8 w-8 animate-spin rounded-full border-4 border-accent border-t-transparent" />
+                </div>
+              }
             >
-              <Search size={18} aria-hidden="true" />
-            </button>
+              <Outlet />
+            </Suspense>
           </div>
-        </header>
-
-        {/* Page content */}
-        <main
-          id="main-content"
-          className="flex-1 overflow-y-auto"
-          role="main"
-          tabIndex={-1}
-          style={{ background: 'var(--bg)' }}
-        >
-          {/* Lazy pages load here, so the navigation never disappears */}
-          <Suspense
-            fallback={
-              <div className="flex justify-center py-24" role="status" aria-label="Cargando página">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-600 border-t-transparent" />
-              </div>
-            }
-          >
-            <Outlet />
-          </Suspense>
         </main>
+        <TabBar current={section} />
       </div>
 
       <CommandPalette open={paletteOpen} onClose={closePalette} />
+      <QuickAddDialog />
     </div>
   );
 }

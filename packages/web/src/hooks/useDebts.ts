@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseQueryResult, UseMutationResult } from '@tanstack/react-query';
 import { getDebts, createDebt, updateDebt, payDebt, deleteDebt } from '../api/debts.api';
 import type { Debt, CreateDebtDTO, UpdateDebtDTO } from '../types/api';
+import { accountKeys } from './useAccounts';
+import { dashboardKeys } from './useDashboard';
 
 const STALE_TIME = 1000 * 60 * 5;
 
@@ -25,6 +27,9 @@ export function useCreateDebt(): UseMutationResult<Debt, Error, CreateDebtDTO> {
     mutationFn: createDebt,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: debtKeys.all });
+      // Debts are part of the net worth
+      void queryClient.invalidateQueries({ queryKey: accountKeys.netWorth() });
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
@@ -39,6 +44,9 @@ export function useUpdateDebt(): UseMutationResult<
     mutationFn: ({ id, data }) => updateDebt(id, data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: debtKeys.all });
+      // Debts are part of the net worth
+      void queryClient.invalidateQueries({ queryKey: accountKeys.netWorth() });
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
@@ -49,6 +57,9 @@ export function usePayDebt(): UseMutationResult<Debt, Error, { id: string; amoun
     mutationFn: ({ id, amount }) => payDebt(id, amount),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: debtKeys.all });
+      // Debts are part of the net worth
+      void queryClient.invalidateQueries({ queryKey: accountKeys.netWorth() });
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
@@ -59,6 +70,9 @@ export function useDeleteDebt(): UseMutationResult<void, Error, string> {
     mutationFn: deleteDebt,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: debtKeys.all });
+      // Debts are part of the net worth
+      void queryClient.invalidateQueries({ queryKey: accountKeys.netWorth() });
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }

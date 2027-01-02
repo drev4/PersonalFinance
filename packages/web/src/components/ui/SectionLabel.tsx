@@ -16,11 +16,9 @@ export function SectionLabel({
     <div className="flex items-center justify-between px-1 mb-3">
       <span
         style={{
-          color: 'var(--text-3)',
-          fontSize: 13,
-          fontWeight: 500,
-          letterSpacing: '0.06em',
-          textTransform: 'uppercase',
+          color: 'var(--color-ink)',
+          fontSize: 18,
+          fontWeight: 600,
         }}
       >
         {children}
@@ -30,8 +28,8 @@ export function SectionLabel({
           onClick={onAction}
           style={{
             color: 'var(--accent)',
-            fontSize: 13,
-            fontWeight: 500,
+            fontSize: 15,
+            fontWeight: 600,
             background: 'none',
             border: 'none',
             cursor: 'pointer',

@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Baby,
   BookOpen,
   Briefcase,
@@ -30,6 +31,7 @@ import {
   Star,
   Stethoscope,
   Tag,
+  Tags,
   TrendingUp,
   Utensils,
   UtensilsCrossed,
@@ -38,6 +40,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
+import type { Category, Transaction } from '../types/api';
 
 /** Categories and goals store the name of their icon; these are the ones on offer. */
 export const ICON_MAP: Record<string, LucideIcon> = {
@@ -84,4 +87,11 @@ export const ICON_NAMES = Object.keys(ICON_MAP);
 
 export function getIcon(name: string | undefined, fallback: LucideIcon): LucideIcon {
   return ICON_MAP[name ?? ''] ?? fallback;
+}
+
+/** The icon of its category, or one that says it is a transfer or still has none. */
+export function getTransactionIcon(tx: Transaction, categories: Category[]): LucideIcon {
+  if (tx.transferToAccountId || tx.type === 'transfer') return ArrowLeftRight;
+  const fallback = tx.type !== 'adjustment' && !tx.categoryId ? Tags : Receipt;
+  return getIcon(categories.find((c) => c._id === tx.categoryId)?.icon, fallback);
 }

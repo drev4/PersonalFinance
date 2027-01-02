@@ -49,9 +49,9 @@ function StepIndicator({ current }: StepIndicatorProps): React.ReactElement {
               className={[
                 'flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold',
                 n < current
-                  ? 'bg-primary-600 text-white'
+                  ? 'bg-primary-600 text-on-accent'
                   : n === current
-                    ? 'bg-primary-600 text-white ring-4 ring-primary-100'
+                    ? 'bg-primary-600 text-on-accent ring-4 ring-primary-100'
                     : 'bg-gray-100 text-gray-400',
               ].join(' ')}
               aria-current={n === current ? 'step' : undefined}

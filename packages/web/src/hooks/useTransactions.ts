@@ -1,5 +1,10 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { UseQueryResult, UseMutationResult } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import type {
+  InfiniteData,
+  UseInfiniteQueryResult,
+  UseQueryResult,
+  UseMutationResult,
+} from '@tanstack/react-query';
 import {
   getTransactions,
   createTransaction,
@@ -21,6 +26,7 @@ import type {
   CashflowData,
 } from '../types/api';
 import { accountKeys } from './useAccounts';
+import { budgetKeys } from './useBudgets';
 import { dashboardKeys } from './useDashboard';
 import { holdingKeys } from './useHoldings';
 
@@ -46,6 +52,19 @@ export function useTransactions(
   });
 }
 
+/** The list one page after another, for "show more". */
+export function useTransactionPages(
+  filters: Omit<TransactionFilters, 'page'>,
+): UseInfiniteQueryResult<InfiniteData<PaginatedResponse<Transaction>>> {
+  return useInfiniteQuery({
+    queryKey: [...transactionKeys.lists(), 'pages', filters],
+    queryFn: ({ pageParam }) => getTransactions({ ...filters, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: ({ meta }) => (meta.page < meta.totalPages ? meta.page + 1 : undefined),
+    staleTime: STALE_TIME,
+  });
+}
+
 export function useCreateTransaction(): UseMutationResult<
   Transaction,
   Error,
@@ -59,6 +78,7 @@ export function useCreateTransaction(): UseMutationResult<
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
       void queryClient.invalidateQueries({ queryKey: holdingKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
     },
   });
 }
@@ -76,6 +96,7 @@ export function useCreateTransfer(): UseMutationResult<
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
       void queryClient.invalidateQueries({ queryKey: holdingKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
     },
   });
 }
@@ -93,6 +114,7 @@ export function useUpdateTransaction(): UseMutationResult<
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
       void queryClient.invalidateQueries({ queryKey: holdingKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
     },
   });
 }
@@ -106,6 +128,7 @@ export function useDeleteTransaction(): UseMutationResult<void, Error, string> {
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
       void queryClient.invalidateQueries({ queryKey: holdingKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
     },
   });
 }

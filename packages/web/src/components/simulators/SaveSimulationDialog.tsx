@@ -1,123 +1,83 @@
-import { CheckCircle } from 'lucide-react';
 import { useState } from 'react';
 import type React from 'react';
 import { Link } from 'react-router-dom';
 import { useSaveSimulation } from '../../hooks/useSimulators';
+import { getApiErrorMessage } from '../../lib/apiError';
+import type { SimulationType } from '../../lib/simulations';
 import { Button } from '../ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '../ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 
 interface SaveSimulationDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  type: string;
-  inputs: unknown;
+  type: SimulationType;
+  inputs: Record<string, unknown>;
+  /** Proposed name */
+  name: string;
+  onClose: () => void;
 }
 
-export default function SaveSimulationDialog({
-  open,
-  onOpenChange,
+export function SaveSimulationDialog({
   type,
   inputs,
+  name: initialName,
+  onClose,
 }: SaveSimulationDialogProps): React.ReactElement {
-  const [name, setName] = useState('');
-  const [saved, setSaved] = useState(false);
-  const saveMutation = useSaveSimulation();
-
-  function handleSave(): void {
-    if (!name.trim()) return;
-    saveMutation.mutate(
-      { type, name: name.trim(), inputs },
-      {
-        onSuccess: () => {
-          setSaved(true);
-        },
-      },
-    );
-  }
-
-  function handleOpenChange(next: boolean): void {
-    if (!next) {
-      setName('');
-      setSaved(false);
-    }
-    onOpenChange(next);
-  }
+  const [name, setName] = useState(initialName);
+  const save = useSaveSimulation();
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
-        {saved ? (
-          <div className="flex flex-col items-center gap-4 py-4 text-center">
-            <CheckCircle className="h-12 w-12 text-green-500" aria-hidden="true" />
-            <div>
-              <p className="text-base font-semibold text-gray-900">Simulación guardada</p>
-              <p className="mt-1 text-sm text-gray-500">
-                Puedes acceder a ella en cualquier momento.
-              </p>
-            </div>
-            <Link
-              to="/simulators/saved"
-              className="text-sm font-medium text-primary-600 underline-offset-4 hover:underline"
-              onClick={() => handleOpenChange(false)}
-            >
-              Ver simulaciones guardadas
-            </Link>
-            <Button variant="outline" size="sm" onClick={() => handleOpenChange(false)}>
-              Cerrar
-            </Button>
-          </div>
-        ) : (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-md">
+        {save.isSuccess ? (
           <>
             <DialogHeader>
-              <DialogTitle>Guardar simulación</DialogTitle>
-              <DialogDescription>
-                Dale un nombre para identificarla fácilmente más adelante.
-              </DialogDescription>
+              <DialogTitle>Simulación guardada</DialogTitle>
+              <DialogDescription>«{name.trim()}» ya está con las demás.</DialogDescription>
             </DialogHeader>
-
-            <div className="py-2">
-              <label htmlFor="sim-name" className="mb-1.5 block text-sm font-medium text-gray-700">
-                Nombre de la simulación
-              </label>
-              <Input
-                id="sim-name"
-                placeholder="Ej. Hipoteca piso Madrid 2025"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSave();
-                }}
-                autoFocus
-              />
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={onClose}>Seguir calculando</Button>
+              <Button variant="outline" asChild>
+                <Link to="/simulators/saved">Ver guardadas</Link>
+              </Button>
             </div>
-
-            <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={() => handleOpenChange(false)}
-                disabled={saveMutation.isPending}
-              >
-                Cancelar
-              </Button>
-              <Button onClick={handleSave} disabled={!name.trim() || saveMutation.isPending}>
-                {saveMutation.isPending ? 'Guardando...' : 'Guardar'}
-              </Button>
-            </DialogFooter>
-
-            {saveMutation.isError && (
-              <p className="mt-2 text-xs text-red-600">
-                Error al guardar. Por favor intenta de nuevo.
+          </>
+        ) : (
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name.trim() && !save.isPending) save.mutate({ type, name: name.trim(), inputs });
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Guardar simulación</DialogTitle>
+              <DialogDescription>Ponle un nombre para encontrarla después.</DialogDescription>
+            </DialogHeader>
+            <label htmlFor="sim-name" className="mb-1.5 block text-[15px] font-semibold">
+              Nombre
+            </label>
+            <Input
+              id="sim-name"
+              maxLength={150}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              autoFocus
+            />
+            {save.isError && (
+              <p role="alert" className="mt-3 text-[15px] font-semibold text-danger">
+                {getApiErrorMessage(save.error)}
               </p>
             )}
-          </>
+            <Button
+              type="submit"
+              size="lg"
+              className="mt-5 w-full"
+              disabled={!name.trim() || save.isPending}
+            >
+              {save.isPending ? 'Guardando…' : 'Guardar'}
+            </Button>
+          </form>
         )}
       </DialogContent>
     </Dialog>

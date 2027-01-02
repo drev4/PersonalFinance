@@ -80,7 +80,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps): React.Re
   if (!active || !payload || payload.length === 0 || !label) return null;
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-md">
+    <div className="rounded-lg border border-gray-200 bg-surface px-3 py-2 shadow-md">
       <p className="mb-2 text-xs font-semibold text-gray-600">{formatMonthLabel(label)}</p>
       {payload.map((entry) => (
         <div key={entry.name} className="flex items-center justify-between gap-4 text-xs">
@@ -155,7 +155,7 @@ export default function CashflowChart(): React.ReactElement {
                 className={cn(
                   'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
                   months === opt.value
-                    ? 'bg-white text-primary-700 shadow-sm'
+                    ? 'bg-surface text-primary-700 shadow-sm'
                     : 'text-gray-500 hover:text-gray-700',
                 )}
                 aria-pressed={months === opt.value}

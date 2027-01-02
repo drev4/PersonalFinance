@@ -1,264 +1,153 @@
-import { format, parseISO } from 'date-fns';
-import { es } from 'date-fns/locale';
-
-import { BookMarked, Download, ExternalLink, Trash2 } from 'lucide-react';
+import { Bookmark } from 'lucide-react';
 import { useState } from 'react';
 import type React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { downloadSimulationPdf } from '../../api/simulators.api';
-import { Badge } from '../../components/ui/badge';
+import { DeleteConfirmDialog } from '../../components/transactions/DeleteConfirmDialog';
 import { Button } from '../../components/ui/button';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
-import { useSavedSimulations, useDeleteSimulation } from '../../hooks/useSimulators';
+import { Chip } from '../../components/ui/chip';
+import { EmptyState } from '../../components/ui/empty-state';
+import { Skeleton } from '../../components/ui/skeleton';
+import { TopBar } from '../../components/ui/TopBar';
+import { useDeleteSimulation, useSavedSimulations } from '../../hooks/useSimulators';
+import { formatDate } from '../../lib/formatters';
+import { fromApiInputs, simulate, SIMULATIONS } from '../../lib/simulations';
 import type { SavedSimulation } from '../../types/api';
 
-// ─── Config ───────────────────────────────────────────────────────────────────
-
-const TYPE_CONFIG: Record<
-  string,
-  {
-    label: string;
-    variant: 'default' | 'success' | 'warning' | 'destructive' | 'outline';
-    route: string;
-  }
-> = {
-  mortgage: { label: 'Hipoteca', variant: 'default', route: '/simulators/mortgage' },
-  loan: { label: 'Préstamo', variant: 'warning', route: '/simulators/loan' },
-  investment: { label: 'Inversión', variant: 'success', route: '/simulators/investment' },
-  'early-repayment': {
-    label: 'Amortización',
-    variant: 'outline',
-    route: '/simulators/early-repayment',
-  },
-  retirement: { label: 'Jubilación', variant: 'destructive', route: '/simulators/retirement' },
-};
-
-const TAB_TYPES = ['all', 'mortgage', 'loan', 'investment', 'early-repayment', 'retirement'];
-const TAB_LABELS: Record<string, string> = {
-  all: 'Todas',
-  mortgage: 'Hipoteca',
-  loan: 'Préstamo',
-  investment: 'Inversión',
-  'early-repayment': 'Amortización',
-  retirement: 'Jubilación',
-};
-
-// ─── Components ───────────────────────────────────────────────────────────────
-
-function EmptyState(): React.ReactElement {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white py-16 text-center">
-      <BookMarked className="mx-auto mb-3 h-10 w-10 text-gray-300" aria-hidden="true" />
-      <p className="text-sm font-medium text-gray-500">No hay simulaciones guardadas</p>
-      <p className="mt-1 text-xs text-gray-400">
-        Abre un simulador y guarda tu cálculo para verlo aquí.
-      </p>
-      <Link to="/simulators" className="mt-4">
-        <Button variant="outline" size="sm">
-          Ir a simuladores
-        </Button>
-      </Link>
-    </div>
-  );
+async function downloadPdf(saved: SavedSimulation): Promise<void> {
+  const url = URL.createObjectURL(await downloadSimulationPdf(saved._id));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${saved.name}.pdf`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
-
-interface SimulationCardProps {
-  simulation: SavedSimulation;
-  onDelete: (id: string) => void;
-  isDeleting: boolean;
-}
-
-function SimulationCard({
-  simulation,
-  onDelete,
-  isDeleting,
-}: SimulationCardProps): React.ReactElement {
-  const navigate = useNavigate();
-  const config = TYPE_CONFIG[simulation.type] ?? {
-    label: simulation.type,
-    variant: 'outline' as const,
-    route: '/simulators',
-  };
-
-  const createdAt = (() => {
-    try {
-      return format(parseISO(simulation.createdAt), "d 'de' MMMM 'de' yyyy", { locale: es });
-    } catch {
-      return simulation.createdAt;
-    }
-  })();
-
-  async function handleDownload(): Promise<void> {
-    try {
-      const blob = await downloadSimulationPdf(simulation._id);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${simulation.name}.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      // handle silently
-    }
-  }
-
-  function handleOpen(): void {
-    navigate(config.route, { state: { savedInputs: simulation.inputs } });
-  }
-
-  return (
-    <div className="flex items-start justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-1">
-          <Badge variant={config.variant}>{config.label}</Badge>
-        </div>
-        <p className="truncate text-sm font-semibold text-gray-900">{simulation.name}</p>
-        <p className="mt-0.5 text-xs text-gray-400">Guardada el {createdAt}</p>
-      </div>
-
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleOpen}
-          className="gap-1 text-xs"
-          title="Abrir en simulador"
-        >
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          Abrir
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleDownload}
-          className="gap-1 text-xs"
-          title="Descargar PDF"
-        >
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          PDF
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onDelete(simulation._id)}
-          disabled={isDeleting}
-          className="gap-1 text-xs text-red-500 hover:bg-red-50 hover:text-red-600"
-          title="Eliminar"
-        >
-          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-          {isDeleting ? '...' : 'Eliminar'}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-interface SimulationListProps {
-  simulations: SavedSimulation[];
-  onDelete: (id: string) => void;
-  deletingId: string | null;
-}
-
-function SimulationList({
-  simulations,
-  onDelete,
-  deletingId,
-}: SimulationListProps): React.ReactElement {
-  if (simulations.length === 0) {
-    return <EmptyState />;
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      {simulations.map((sim) => (
-        <SimulationCard
-          key={sim._id}
-          simulation={sim}
-          onDelete={onDelete}
-          isDeleting={deletingId === sim._id}
-        />
-      ))}
-    </div>
-  );
-}
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function SavedSimulationsPage(): React.ReactElement {
-  const [activeTab, setActiveTab] = useState('all');
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const query = useSavedSimulations();
+  const remove = useDeleteSimulation();
+  const [filter, setFilter] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<SavedSimulation | null>(null);
+  const [hasPdfError, setHasPdfError] = useState(false);
 
-  const { data: simulations = [], isLoading } = useSavedSimulations();
-  const deleteMutation = useDeleteSimulation();
-
-  function handleDelete(id: string): void {
-    setDeletingId(id);
-    deleteMutation.mutate(id, {
-      onSettled: () => {
-        setDeletingId(null);
-      },
-    });
-  }
-
-  function getFilteredSimulations(type: string): SavedSimulation[] {
-    if (type === 'all') return simulations;
-    return simulations.filter((s) => s.type === type);
-  }
-
-  function getCount(type: string): number {
-    return getFilteredSimulations(type).length;
-  }
+  const saved = query.data ?? [];
+  const present = SIMULATIONS.filter((s) => saved.some((item) => item.type === s.type));
+  const shown = saved.filter((item) => !filter || item.type === filter);
 
   return (
-    <div className="min-h-full p-4 sm:p-6 lg:p-8">
-      {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Simulaciones guardadas</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Accede a tus cálculos guardados, abrelos o descarga el PDF.
-          </p>
-        </div>
-        <Link to="/simulators">
-          <Button variant="outline" size="sm">
-            Volver a simuladores
-          </Button>
-        </Link>
+    <div className="animate-fade-in">
+      <TopBar title="Simulaciones guardadas" back={{ to: '/simulators', label: 'Simular' }} />
+      <div className="px-4 pb-10 lg:px-11">
+        {query.isError ? (
+          <div role="alert" className="rounded-card bg-surface p-6">
+            <p className="mb-4 text-[15px] text-ink-2">No se pudieron cargar tus simulaciones.</p>
+            <Button variant="outline" onClick={() => void query.refetch()}>
+              Reintentar
+            </Button>
+          </div>
+        ) : query.isPending ? (
+          <div role="status" aria-label="Cargando">
+            <Skeleton className="h-40 rounded-card" />
+          </div>
+        ) : saved.length === 0 ? (
+          <EmptyState
+            icon={<Bookmark className="h-8 w-8" aria-hidden="true" />}
+            title="Todavía no has guardado ninguna"
+            description="Guarda un cálculo y lo tendrás aquí para compararlo o descargarlo en PDF."
+            action={{ label: 'Calcular algo', onClick: () => navigate('/simulators') }}
+          />
+        ) : (
+          <>
+            {present.length > 1 && (
+              <div role="group" aria-label="Tipo" className="mb-5 flex flex-wrap gap-2">
+                <Chip active={!filter} onClick={() => setFilter(null)}>
+                  Todas
+                </Chip>
+                {present.map((s) => (
+                  <Chip key={s.type} active={filter === s.type} onClick={() => setFilter(s.type)}>
+                    {s.label}
+                  </Chip>
+                ))}
+              </div>
+            )}
+            {hasPdfError && (
+              <p role="alert" className="mb-4 text-[15px] font-semibold text-danger">
+                No se pudo descargar el PDF. Vuelve a intentarlo en un momento.
+              </p>
+            )}
+            <ul className="grid gap-3">
+              {shown.map((item) => {
+                const simulation = SIMULATIONS.find((s) => s.type === item.type);
+                if (!simulation) return null;
+                const result = simulate(simulation.type, fromApiInputs(simulation, item.inputs));
+                return (
+                  <li
+                    key={item._id}
+                    className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-card bg-surface p-[18px] text-ink sm:px-6"
+                  >
+                    <div className="min-w-0 flex-1 basis-64">
+                      <h2 className="text-lg font-semibold leading-[1.3] [overflow-wrap:anywhere]">
+                        {item.name}
+                      </h2>
+                      <p className="text-[13px] text-ink-2">
+                        {simulation.label} · {formatDate(item.createdAt, 'long')}
+                      </p>
+                      <p className="mt-1 text-[15px]">
+                        {result.label}: <b className="font-semibold">{result.figure}</b>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <Button
+                        variant="outline"
+                        aria-label={`Abrir ${item.name}`}
+                        onClick={() =>
+                          navigate(`/simulators/${simulation.slug}`, {
+                            state: { savedInputs: item.inputs },
+                          })
+                        }
+                      >
+                        Abrir
+                      </Button>
+                      <Button
+                        variant="quiet"
+                        size="inline"
+                        aria-label={`Descargar ${item.name} en PDF`}
+                        onClick={() => {
+                          setHasPdfError(false);
+                          downloadPdf(item).catch(() => setHasPdfError(true));
+                        }}
+                      >
+                        PDF
+                      </Button>
+                      <Button
+                        variant="quiet"
+                        size="inline"
+                        className="text-danger"
+                        aria-label={`Eliminar ${item.name}`}
+                        onClick={() => setDeleting(item)}
+                      >
+                        Eliminar
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
       </div>
 
-      {isLoading ? (
-        <div className="flex items-center justify-center py-16">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-600 border-t-transparent" />
-        </div>
-      ) : (
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="mb-1 flex-wrap gap-1">
-            {TAB_TYPES.map((type) => {
-              const count = getCount(type);
-              return (
-                <TabsTrigger key={type} value={type}>
-                  {TAB_LABELS[type]}
-                  {count > 0 && (
-                    <span className="ml-1.5 rounded-full bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
-                      {count}
-                    </span>
-                  )}
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-
-          {TAB_TYPES.map((type) => (
-            <TabsContent key={type} value={type}>
-              <SimulationList
-                simulations={getFilteredSimulations(type)}
-                onDelete={handleDelete}
-                deletingId={deletingId}
-              />
-            </TabsContent>
-          ))}
-        </Tabs>
-      )}
+      <DeleteConfirmDialog
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        onConfirm={() =>
+          deleting && remove.mutate(deleting._id, { onSuccess: () => setDeleting(null) })
+        }
+        title="¿Eliminar esta simulación?"
+        description={deleting?.name ?? ''}
+        isLoading={remove.isPending}
+      />
     </div>
   );
 }

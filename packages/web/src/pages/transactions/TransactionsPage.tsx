@@ -1,746 +1,532 @@
-import { format, startOfMonth, endOfMonth } from 'date-fns';
-import {
-  Plus,
-  ChevronLeft,
-  ChevronRight,
-  ArrowLeftRight,
-  X,
-  Repeat,
-  Tag,
-  Receipt,
-  Download,
-  SlidersHorizontal,
-} from 'lucide-react';
-import { useState, useEffect, useCallback } from 'react';
+import { Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import type React from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { TransactionFormDialog } from '../../components/transactions/TransactionFormDialog';
-import { TransactionRow } from '../../components/transactions/TransactionRow';
-import { TransferFormDialog } from '../../components/transactions/TransferFormDialog';
-import { Amount } from '../../components/ui/Amount';
+import { useSearchParams } from 'react-router-dom';
+import { isClassifiable, TransactionPanel } from '../../components/transactions/TransactionPanel';
 import { Button } from '../../components/ui/button';
-import { CatChip } from '../../components/ui/CatChip';
-import { EmptyState } from '../../components/ui/empty-state';
+import { Chip } from '../../components/ui/chip';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '../../components/ui/dialog';
+import { FilterMenu, type FilterGroup } from '../../components/ui/filter-menu';
 import { Input } from '../../components/ui/input';
-import { Pill } from '../../components/ui/Pill';
-import { Select } from '../../components/ui/select';
+import { ListRow } from '../../components/ui/list-row';
 import { Skeleton } from '../../components/ui/skeleton';
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from '../../components/ui/table';
 import { TopBar } from '../../components/ui/TopBar';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCategories } from '../../hooks/useCategories';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useExportCsv } from '../../hooks/useReports';
-import { useTransactions, useTransactionTags } from '../../hooks/useTransactions';
-import { formatDate, getSignedAmount, getTransactionTypeLabel } from '../../lib/formatters';
-import { getIcon } from '../../lib/icons';
-import { cn } from '../../lib/utils';
-import type { Transaction, Category, Account } from '../../types/api';
+import {
+  useTransactionPages,
+  useTransactions,
+  useTransactionTags,
+} from '../../hooks/useTransactions';
+import { getDayLabel, groupByDay } from '../../lib/days';
+import { formatMoney, getSignedAmount, getTransactionTypeLabel } from '../../lib/formatters';
+import { getTransactionIcon } from '../../lib/icons';
+import { ALL_TIME, getPeriodLabel, monthPeriod, recentMonths, type Period } from '../../lib/period';
+import type { Transaction } from '../../types/api';
 
-// ─── Table skeleton ───────────────────────────────────────────────────────────
+const PAGE_SIZE = 50;
+const ALL = 'all';
 
-function TableSkeleton(): React.ReactElement {
+function ListSkeleton(): React.ReactElement {
   return (
-    <>
-      {Array.from({ length: 8 }).map((_, i) => (
-        <TableRow key={i}>
-          <TableCell>
-            <Skeleton className="h-4 w-20" />
-          </TableCell>
-          <TableCell>
-            <Skeleton className="mb-1 h-4 w-48" />
-            <Skeleton className="h-3 w-24" />
-          </TableCell>
-          <TableCell>
-            <Skeleton className="h-5 w-20 rounded-full" />
-          </TableCell>
-          <TableCell>
-            <Skeleton className="h-4 w-28" />
-          </TableCell>
-          <TableCell className="text-right">
-            <Skeleton className="ml-auto h-5 w-20" />
-          </TableCell>
-          <TableCell>
-            <Skeleton className="ml-auto h-6 w-6 rounded" />
-          </TableCell>
-        </TableRow>
+    <div role="status" aria-label="Cargando movimientos">
+      <Skeleton className="mb-2 h-5 w-24" />
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="flex min-h-16 items-center gap-3.5">
+          <Skeleton className="h-[42px] w-[42px] rounded-[14px]" />
+          <Skeleton className="h-4 flex-1" />
+          <Skeleton className="h-4 w-16" />
+        </div>
       ))}
-    </>
-  );
-}
-
-// ─── Detail panel ─────────────────────────────────────────────────────────────
-
-interface TxDetailPanelProps {
-  tx: Transaction;
-  categories: Category[];
-  accounts: Account[];
-}
-
-function TxDetailPanel({ tx, categories, accounts }: TxDetailPanelProps): React.ReactElement {
-  const cat = categories.find((c) => c._id === tx.categoryId);
-  const account = accounts.find((a) => a._id === tx.accountId);
-  const isIncome = tx.type === 'income';
-  const Icon = getIcon(cat?.icon, Receipt);
-
-  return (
-    <div className="animate-slide-in-right">
-      {/* Header centrado */}
-      <div style={{ textAlign: 'center', marginBottom: 24 }}>
-        <CatChip
-          icon={<Icon size={22} aria-hidden="true" />}
-          color={cat?.color ? `${cat.color}25` : 'var(--surface-3)'}
-          fg={cat?.color ?? 'var(--text-2)'}
-          size={56}
-        />
-        <div style={{ fontSize: 13, color: 'var(--text-3)', marginTop: 12 }}>{tx.description}</div>
-        <div style={{ marginTop: 8 }}>
-          <Amount
-            value={getSignedAmount(tx)}
-            size={36}
-            sign
-            color={isIncome ? 'var(--accent)' : 'var(--text)'}
-          />
-        </div>
-        <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center', gap: 6 }}>
-          <Pill>{getTransactionTypeLabel(tx)}</Pill>
-        </div>
-      </div>
-
-      {/* Ficha de datos */}
-      <div
-        style={{
-          background: 'var(--surface)',
-          border: '0.5px solid var(--hairline)',
-          borderRadius: 16,
-          marginBottom: 12,
-          overflow: 'hidden',
-        }}
-      >
-        {[
-          { label: 'Categoría', value: cat?.name ?? '—' },
-          { label: 'Fecha', value: formatDate(tx.date) },
-          { label: 'Cuenta', value: account?.name ?? tx.accountId },
-          { label: 'Referencia', value: tx._id.slice(-8).toUpperCase() },
-        ].map((row, i, arr) => (
-          <div
-            key={row.label}
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              padding: '12px 16px',
-              borderBottom: i < arr.length - 1 ? '0.5px solid var(--hairline)' : 'none',
-            }}
-          >
-            <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{row.label}</span>
-            <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>{row.value}</span>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
-
-function EmptyDetailPanel(): React.ReactElement {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100%',
-        color: 'var(--text-4)',
-        gap: 8,
-      }}
-    >
-      <Receipt size={32} style={{ opacity: 0.3 }} />
-      <span style={{ fontSize: 13 }}>Selecciona una transacción</span>
-    </div>
-  );
-}
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const today = new Date();
-const DEFAULT_FROM = format(startOfMonth(today), 'yyyy-MM-dd');
-const DEFAULT_TO = format(endOfMonth(today), 'yyyy-MM-dd');
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function TransactionsPage(): React.ReactElement {
   const [searchParams] = useSearchParams();
+  // A movement opened from the search brings its own dates, so the page starts again
+  return <Transactions key={searchParams.get('movimiento')} />;
+}
 
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [incomeOpen, setIncomeOpen] = useState(false);
-  const [expenseOpen, setExpenseOpen] = useState(false);
-  const [transferOpen, setTransferOpen] = useState(false);
+function Transactions(): React.ReactElement {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const uncategorized = searchParams.get('sinCategoria') === '1';
+  // Below this width the detail does not fit next to the list
+  const hasSidePanel = useMediaQuery('(min-width: 1180px)');
 
-  const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
-
-  // Filter state
-  const [from, setFrom] = useState(DEFAULT_FROM);
-  const [to, setTo] = useState(DEFAULT_TO);
+  const [period, setPeriod] = useState<Period>(() => {
+    const from = searchParams.get('desde');
+    const to = searchParams.get('hasta');
+    return from || to ? { from: from ?? '', to: to ?? '' } : monthPeriod(new Date());
+  });
   const [accountId, setAccountId] = useState(searchParams.get('accountId') ?? '');
-  const [categoryId, setCategoryId] = useState('');
-  const [type, setType] = useState('');
+  /** A category id, or "income" / "expense" for all of them */
+  const [category, setCategory] = useState(searchParams.get('categoria') ?? '');
+  const [tags, setTags] = useState<string[]>([]);
+  const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [tagsOpen, setTagsOpen] = useState(false);
-  const [tagSearch, setTagSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState(searchParams.get('movimiento'));
+  /** Movements classified in a row, for "2 de 3" */
+  const [reviewed, setReviewed] = useState(0);
 
   const { data: accounts = [] } = useAccounts();
   const { data: categories = [] } = useCategories();
-  const { data: availableTags = [] } = useTransactionTags();
-
-  // Debounce search
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search);
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  // Reset page on filter change
-  useEffect(() => {
-    setPage(1);
-  }, [from, to, accountId, categoryId, type, selectedTags]);
-
-  const filters = {
-    from,
-    to,
-    ...(accountId && { accountId }),
-    ...(categoryId && { categoryId }),
-    ...(type && { type: type as 'income' | 'expense' | 'transfer' | 'adjustment' }),
-    ...(debouncedSearch && { search: debouncedSearch }),
-    ...(selectedTags.length > 0 && { tags: selectedTags }),
-    page,
-    limit: 20,
-  };
-
-  const { data, isLoading } = useTransactions(filters);
-  const transactions = data?.data ?? [];
-  const selectedTx = transactions.find((tx) => tx._id === selectedTxId);
-  const meta = data?.meta;
-  const totalPages = meta?.totalPages ?? 1;
-
-  const handleClearFilters = useCallback(() => {
-    setFrom(DEFAULT_FROM);
-    setTo(DEFAULT_TO);
-    setAccountId('');
-    setCategoryId('');
-    setType('');
-    setSearch('');
-    setSelectedTags([]);
-    setPage(1);
-  }, []);
-
-  const hasActiveFilters =
-    from !== DEFAULT_FROM ||
-    to !== DEFAULT_TO ||
-    accountId !== '' ||
-    categoryId !== '' ||
-    type !== '' ||
-    search !== '' ||
-    selectedTags.length > 0;
-
-  const filteredTagOptions = availableTags.filter((t) =>
-    t.toLowerCase().includes(tagSearch.toLowerCase()),
-  );
-
+  const { data: allTags = [] } = useTransactionTags();
   const exportCsv = useExportCsv();
 
-  function handleExport(): void {
-    exportCsv.mutate({
-      from,
-      to,
-      accountId: accountId || undefined,
-      categoryId: categoryId || undefined,
-      type: type || undefined,
-    });
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(searchText.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+
+  const scope = {
+    ...(period.from && { from: period.from }),
+    // Some imported movements carry a time: take in the whole last day
+    ...(period.to && { to: `${period.to}T23:59:59.999Z` }),
+    ...(accountId && { accountId }),
+  };
+  const type = category === 'income' || category === 'expense' ? category : undefined;
+  const categoryId = type ? undefined : category || undefined;
+
+  const list = useTransactionPages({
+    ...scope,
+    ...(uncategorized ? { uncategorized } : categoryId && { categoryId }),
+    ...(type && { type }),
+    ...(search && { search }),
+    ...(tags.length > 0 && { tags }),
+    limit: PAGE_SIZE,
+  });
+  const pending = useTransactions({ ...scope, uncategorized: true, limit: PAGE_SIZE });
+  const pendingCount = pending.data?.meta.total ?? 0;
+
+  const transactions = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data]);
+  const days = useMemo(() => groupByDay(transactions), [transactions]);
+  const queue = uncategorized ? transactions : (pending.data?.data ?? []);
+
+  const selected =
+    [...transactions, ...queue].find((tx) => tx._id === selectedId) ??
+    (uncategorized && hasSidePanel ? queue[0] : undefined);
+  const isPending = selected !== undefined && !selected.categoryId && isClassifiable(selected);
+  const position = queue.findIndex((tx) => tx._id === selected?._id);
+  const next = isPending
+    ? (queue[position + 1] ?? queue.find((tx) => tx._id !== selected._id))
+    : undefined;
+
+  function setUncategorized(on: boolean): void {
+    setSelectedId(null);
+    setReviewed(0);
+    setSearchParams(
+      (params) => {
+        if (on) params.set('sinCategoria', '1');
+        else params.delete('sinCategoria');
+        return params;
+      },
+      { replace: true },
+    );
   }
 
-  // Sync type filter from segmented control
-  function handleSetType(val: string): void {
-    setType(val);
-    setPage(1);
+  function closePanel(): void {
+    setSelectedId(null);
+    setReviewed(0);
   }
+
+  function handleSaved(): void {
+    if (isPending) setReviewed((count) => count + 1);
+    if (next) setSelectedId(next._id);
+    else if (isPending || !hasSidePanel) closePanel();
+  }
+
+  function clearFilters(): void {
+    setPeriod(monthPeriod(new Date()));
+    setAccountId('');
+    setCategory('');
+    setTags([]);
+    setSearchText('');
+    setSearch('');
+    setUncategorized(false);
+  }
+
+  const accountFilter: FilterGroup = {
+    name: 'Cuenta',
+    options: [
+      { id: ALL, label: 'Todas las cuentas', active: !accountId },
+      ...accounts.map((a) => ({ id: a._id, label: a.name, active: a._id === accountId })),
+    ],
+    onToggle: (id) => setAccountId(id === ALL ? '' : id),
+  };
+  const categoryFilter: FilterGroup = {
+    name: 'Categoría',
+    options: [
+      { id: ALL, label: 'Todas las categorías', active: !category },
+      { id: 'expense', label: 'Solo gastos', active: category === 'expense' },
+      { id: 'income', label: 'Solo ingresos', active: category === 'income' },
+      ...categories
+        .filter((c) => c.isActive)
+        .map((c) => ({ id: c._id, label: c.name, active: c._id === category })),
+    ],
+    onToggle: (id) => {
+      setCategory(id === ALL ? '' : id);
+      // A category and "without category" exclude each other
+      if (uncategorized && !['income', 'expense'].includes(id)) setUncategorized(false);
+    },
+  };
+  const tagFilter: FilterGroup = {
+    name: 'Etiquetas',
+    multiple: true,
+    options: allTags.map((tag) => ({ id: tag, label: tag, active: tags.includes(tag) })),
+    onToggle: (tag) =>
+      setTags((current) =>
+        current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag],
+      ),
+  };
+  const groups = [accountFilter, categoryFilter, ...(allTags.length > 0 ? [tagFilter] : [])];
+  const activeCount = [accountId, category, tags.length > 0].filter(Boolean).length;
+
+  const labelOf = (group: FilterGroup): string | undefined => {
+    const active = group.options.filter((o) => o.active && o.id !== ALL);
+    return active.length > 0 ? active.map((o) => o.label).join(', ') : undefined;
+  };
+
+  function describe(tx: Transaction): React.ReactNode {
+    const detail = isClassifiable(tx)
+      ? (categories.find((c) => c._id === tx.categoryId)?.name ?? 'Sin categoría')
+      : getTransactionTypeLabel(tx);
+    const extra = [
+      accounts.find((a) => a._id === tx.accountId)?.name,
+      ...tx.tags.map((tag) => `#${tag}`),
+    ].filter(Boolean);
+    return (
+      <>
+        {detail}
+        {extra.length > 0 && <span className="max-sm:hidden"> · {extra.join(' · ')}</span>}
+      </>
+    );
+  }
+
+  const panel = selected && (
+    <TransactionPanel
+      key={selected._id}
+      transaction={selected}
+      hasNext={next !== undefined}
+      onSaved={handleSaved}
+      onDeleted={closePanel}
+    />
+  );
+  const progress =
+    isPending && pendingCount + reviewed > 1 ? `${reviewed + 1} de ${pendingCount + reviewed}` : '';
+
+  function renderEmpty(): React.ReactElement {
+    if (uncategorized && !search && activeCount === 0) {
+      return (
+        <div className="py-10 text-center">
+          <p className="mb-1 text-lg font-semibold">Todo clasificado</p>
+          <p className="mb-5 text-[15px] text-ink-2">
+            No queda ningún movimiento sin categoría en este periodo.
+          </p>
+          <Button variant="outline" onClick={() => setUncategorized(false)}>
+            Ver todos los movimientos
+          </Button>
+        </div>
+      );
+    }
+    const isFiltered = search !== '' || activeCount > 0 || uncategorized;
+    return (
+      <div className="py-10 text-center">
+        <p className="mb-1 text-lg font-semibold">
+          {isFiltered ? 'Nada coincide con tu búsqueda' : 'No hay movimientos'}
+        </p>
+        <p className="mb-5 text-[15px] text-ink-2">
+          {period.from || period.to
+            ? `Solo se muestra: ${getPeriodLabel(period).toLowerCase()}.`
+            : isFiltered
+              ? 'Prueba con otro texto o quita algún filtro.'
+              : 'Apunta tu primer gasto con Añadir.'}
+        </p>
+        <div className="flex flex-wrap justify-center gap-2.5">
+          {(period.from || period.to) && (
+            <Button variant="outline" onClick={() => setPeriod(ALL_TIME)}>
+              Buscar en todas las fechas
+            </Button>
+          )}
+          {isFiltered && (
+            <Button variant="outline" onClick={clearFilters}>
+              Quitar filtros
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const download = (
+    <Button
+      variant="quiet"
+      size="inline"
+      disabled={exportCsv.isPending}
+      onClick={() =>
+        exportCsv.mutate({
+          from: period.from || undefined,
+          to: period.to || undefined,
+          accountId: accountId || undefined,
+          categoryId,
+          type,
+        })
+      }
+    >
+      {exportCsv.isPending ? 'Descargando…' : 'Descargar'}
+    </Button>
+  );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <TopBar
-        title="Movimientos"
-        subtitle="Todas las cuentas"
-        action={
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setExpenseOpen(true)}
-              className="gap-1.5 text-red-600 border-red-200 hover:bg-red-50"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Gasto
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setIncomeOpen(true)}
-              className="gap-1.5 text-green-600 border-green-200 hover:bg-green-50"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Ingreso
-            </Button>
-            <Button size="sm" onClick={() => setTransferOpen(true)} className="gap-1.5">
-              <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
-              Transferencia
-            </Button>
-            <Button size="sm" variant="outline" asChild className="gap-1.5">
-              <Link to="/transactions/recurring">
-                <Repeat className="h-4 w-4" aria-hidden="true" />
-                Recurrentes
-              </Link>
-            </Button>
-          </div>
-        }
-      />
+    <div className="animate-fade-in">
+      <TopBar action={hasSidePanel && download} />
 
-      <div className="web-tx-grid" style={{ flex: 1, minHeight: 0 }}>
-        {/* ── Left: list ── */}
-        <div className="min-w-0 overflow-auto px-4 pb-10 pt-5 sm:px-8">
-          {/* Segmented control + filter/export buttons */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 8,
-              marginBottom: 16,
+      <div className="px-4 pb-10 lg:px-11">
+        <div className="mb-3 flex flex-wrap items-center gap-2.5 lg:mb-5">
+          <div className="relative min-w-[280px] flex-1 max-lg:basis-full">
+            <Search
+              size={18}
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 opacity-70"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label="Buscar movimientos"
+              placeholder="Comercio o importe"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              className="h-11 rounded-pill pl-11"
+            />
+          </div>
+
+          <FilterMenu
+            name="Fechas"
+            label={getPeriodLabel(period)}
+            active={period.from !== '' || period.to !== ''}
+            options={[
+              { ...ALL_TIME, label: 'Todas las fechas' },
+              ...recentMonths(new Date(), 12).map((p) => ({ ...p, label: getPeriodLabel(p) })),
+            ].map(({ from, to, label }) => ({
+              id: `${from}|${to}`,
+              label,
+              active: from === period.from && to === period.to,
+            }))}
+            onToggle={(id) => {
+              const [from = '', to = ''] = id.split('|');
+              setPeriod({ from, to });
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                background: 'var(--surface)',
-                border: '0.5px solid var(--hairline)',
-                borderRadius: 10,
-                padding: 3,
+            <div className="grid gap-2.5 text-[13px] font-semibold">
+              <label>
+                Desde
+                <Input
+                  type="date"
+                  max={period.to || undefined}
+                  value={period.from}
+                  onChange={(e) => setPeriod((p) => ({ ...p, from: e.target.value }))}
+                  className="mt-1 h-11 font-normal"
+                />
+              </label>
+              <label>
+                Hasta
+                <Input
+                  type="date"
+                  min={period.from || undefined}
+                  value={period.to}
+                  onChange={(e) => setPeriod((p) => ({ ...p, to: e.target.value }))}
+                  className="mt-1 h-11 font-normal"
+                />
+              </label>
+            </div>
+          </FilterMenu>
+
+          {hasSidePanel &&
+            groups.map((group) => {
+              const label = labelOf(group);
+              return (
+                <FilterMenu
+                  key={group.name}
+                  {...group}
+                  label={label}
+                  active={label !== undefined}
+                />
+              );
+            })}
+          {(pendingCount > 0 || uncategorized) && (
+            <Chip
+              active={uncategorized}
+              onClick={() => {
+                if (!uncategorized && categoryId) setCategory('');
+                setUncategorized(!uncategorized);
               }}
             >
-              {[
-                { id: '', label: 'Todo' },
-                { id: 'income', label: 'Entradas' },
-                { id: 'expense', label: 'Salidas' },
-              ].map((o) => (
-                <button
-                  key={o.id}
-                  onClick={() => handleSetType(o.id)}
-                  style={{
-                    padding: '6px 14px',
-                    borderRadius: 8,
-                    border: 'none',
-                    cursor: 'pointer',
-                    background: type === o.id ? 'var(--surface-3)' : 'transparent',
-                    color: type === o.id ? 'var(--text)' : 'var(--text-3)',
-                    fontSize: 12,
-                    fontWeight: 500,
-                    transition: 'background 150ms',
-                  }}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                onClick={() => setFiltersOpen((v) => !v)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '7px 12px',
-                  background: hasActiveFilters ? 'rgba(196,255,61,0.10)' : 'var(--surface)',
-                  border: `0.5px solid ${hasActiveFilters ? 'var(--accent)' : 'var(--hairline)'}`,
-                  borderRadius: 10,
-                  fontSize: 12,
-                  fontWeight: 500,
-                  color: hasActiveFilters ? 'var(--accent)' : 'var(--text-3)',
-                  cursor: 'pointer',
-                }}
-              >
-                <SlidersHorizontal size={13} />
-                Filtros
-                {hasActiveFilters && (
-                  <span
-                    style={{
-                      width: 16,
-                      height: 16,
-                      borderRadius: '50%',
-                      background: 'var(--accent)',
-                      color: '#0A0A0A',
-                      fontSize: 10,
-                      fontWeight: 700,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    !
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleExport}
-                disabled={exportCsv.isPending}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '7px 12px',
-                  background: 'var(--surface)',
-                  border: '0.5px solid var(--hairline)',
-                  borderRadius: 10,
-                  fontSize: 12,
-                  fontWeight: 500,
-                  color: 'var(--text-3)',
-                  cursor: 'pointer',
-                }}
-              >
-                <Download size={13} />
-                {exportCsv.isPending ? 'Exportando…' : 'Exportar'}
-              </button>
-            </div>
-          </div>
-
-          {exportCsv.isError && (
-            <p className="mb-4 text-sm text-red-600" role="alert">
-              {exportCsv.error.message}
-            </p>
+              Sin categoría ({pendingCount})
+            </Chip>
           )}
-
-          {/* Advanced filters panel */}
-          {filtersOpen && (
-            <div
-              style={{
-                background: 'var(--surface)',
-                border: '0.5px solid var(--hairline)',
-                borderRadius: 16,
-                padding: '16px',
-                marginBottom: 16,
-              }}
-            >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium" style={{ color: 'var(--text-3)' }}>
-                    Desde
-                  </label>
-                  <Input
-                    type="date"
-                    value={from}
-                    onChange={(e) => setFrom(e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium" style={{ color: 'var(--text-3)' }}>
-                    Hasta
-                  </label>
-                  <Input
-                    type="date"
-                    value={to}
-                    onChange={(e) => setTo(e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium" style={{ color: 'var(--text-3)' }}>
-                    Cuenta
-                  </label>
-                  <Select
-                    value={accountId}
-                    onChange={(e) => setAccountId(e.target.value)}
-                    className="h-9 text-sm"
-                  >
-                    <option value="">Todas las cuentas</option>
-                    {accounts?.map((a) => (
-                      <option key={a._id} value={a._id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium" style={{ color: 'var(--text-3)' }}>
-                    Categoría
-                  </label>
-                  <Select
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    className="h-9 text-sm"
-                  >
-                    <option value="">Todas las categorías</option>
-                    {categories
-                      ?.filter((c) => c.isActive)
-                      .map((c) => (
-                        <option key={c._id} value={c._id}>
-                          {c.name}
-                        </option>
-                      ))}
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium" style={{ color: 'var(--text-3)' }}>
-                    Buscar
-                  </label>
-                  <Input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Descripción, notas..."
-                    className="h-9 text-sm"
-                  />
-                </div>
-
-                {/* Tags */}
-                <div className="space-y-1 sm:col-span-2 lg:col-span-3">
-                  <label className="text-xs font-medium" style={{ color: 'var(--text-3)' }}>
-                    Etiquetas
-                  </label>
-                  <div className="relative">
-                    <button
-                      type="button"
-                      className="flex h-9 w-full items-center gap-2 rounded-md border border-gray-300 bg-white px-3 text-sm text-left hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                      onClick={() => {
-                        setTagsOpen((v) => !v);
-                        setTagSearch('');
-                      }}
-                    >
-                      <Tag className="h-3.5 w-3.5 shrink-0 text-gray-400" aria-hidden="true" />
-                      {selectedTags.length === 0 ? (
-                        <span className="text-gray-400">Todas las etiquetas</span>
-                      ) : (
-                        <span className="flex flex-wrap gap-1">
-                          {selectedTags.map((t) => (
-                            <span
-                              key={t}
-                              className="inline-flex items-center gap-0.5 rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-700"
-                            >
-                              {t}
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedTags((prev) => prev.filter((x) => x !== t));
-                                }}
-                                aria-label={`Quitar ${t}`}
-                              >
-                                <X className="h-3 w-3" aria-hidden="true" />
-                              </button>
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                    </button>
-                    {tagsOpen && (
-                      <>
-                        <div
-                          className="fixed inset-0 z-10"
-                          onClick={() => setTagsOpen(false)}
-                          aria-hidden="true"
-                        />
-                        <div className="absolute left-0 top-10 z-20 w-64 rounded-lg border border-gray-200 bg-white shadow-lg">
-                          <div className="p-2">
-                            <Input
-                              type="text"
-                              placeholder="Buscar etiqueta..."
-                              value={tagSearch}
-                              onChange={(e) => setTagSearch(e.target.value)}
-                              className="h-7 text-xs"
-                              autoFocus
-                            />
-                          </div>
-                          <div className="max-h-48 overflow-y-auto py-1">
-                            {filteredTagOptions.length === 0 ? (
-                              <p className="px-3 py-2 text-xs text-gray-400">Sin etiquetas</p>
-                            ) : (
-                              filteredTagOptions.map((tag) => {
-                                const active = selectedTags.includes(tag);
-                                return (
-                                  <button
-                                    key={tag}
-                                    type="button"
-                                    className={`flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 ${active ? 'font-medium text-primary-700' : 'text-gray-700'}`}
-                                    onClick={() => {
-                                      setSelectedTags((prev) =>
-                                        active ? prev.filter((t) => t !== tag) : [...prev, tag],
-                                      );
-                                    }}
-                                  >
-                                    <span
-                                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${active ? 'border-primary-500 bg-primary-500' : 'border-gray-300'}`}
-                                    >
-                                      {active && (
-                                        <span className="text-white text-xs leading-none">✓</span>
-                                      )}
-                                    </span>
-                                    {tag}
-                                  </button>
-                                );
-                              })
-                            )}
-                          </div>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {hasActiveFilters && (
-                <div className="mt-3 flex justify-end">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleClearFilters}
-                    className="gap-1.5 text-gray-500"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    Limpiar filtros
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Table */}
-          <div
-            style={{
-              background: 'var(--surface)',
-              border: '0.5px solid var(--hairline)',
-              borderRadius: 16,
-              overflow: 'hidden',
-            }}
-          >
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  {['Fecha', 'Descripción', 'Categoría', 'Cuenta', 'Importe', ''].map((h) => (
-                    <TableHead
-                      key={h}
-                      style={{
-                        fontSize: 11,
-                        color: 'var(--text-3)',
-                        fontWeight: 500,
-                        textTransform: 'uppercase',
-                        letterSpacing: 0.4,
-                      }}
-                      className={cn(
-                        h === 'Importe' && 'text-right',
-                        h === '' && 'w-10',
-                        (h === 'Categoría' || h === 'Cuenta') && 'hidden sm:table-cell',
-                      )}
-                    >
-                      {h}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  <TableSkeleton />
-                ) : transactions.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="py-0">
-                      <EmptyState
-                        title="No hay transacciones"
-                        description="No se encontraron transacciones con los filtros actuales."
-                        className="border-0 rounded-none"
-                      />
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  transactions.map((tx) => (
-                    <TransactionRow
-                      key={tx._id}
-                      transaction={tx}
-                      isSelected={selectedTxId === tx._id}
-                      onSelect={() => setSelectedTxId(tx._id)}
-                    />
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="mt-4 flex items-center justify-between">
-              <p style={{ fontSize: 13, color: 'var(--text-3)' }}>
-                Página <strong>{page}</strong> de <strong>{totalPages}</strong>
-                {meta && <> · {meta.total} registros</>}
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page <= 1}
-                  className="gap-1"
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  Anterior
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page >= totalPages}
-                  className="gap-1"
-                >
-                  Siguiente
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </div>
-            </div>
+          {!hasSidePanel && (
+            <Chip active={activeCount > 0} onClick={() => setFiltersOpen(true)}>
+              {activeCount > 0 ? `Filtrar (${activeCount})` : 'Filtrar'}
+            </Chip>
           )}
         </div>
 
-        {/* ── Right: detail panel ── */}
-        <aside className="web-tx-detail" data-open={selectedTx !== undefined}>
-          {selectedTx ? (
-            <>
-              <button
-                type="button"
-                className="web-tx-detail-close float-right rounded p-1 text-gray-400 hover:text-gray-600"
-                onClick={() => setSelectedTxId(null)}
-                aria-label="Cerrar detalle"
-              >
-                <X size={18} aria-hidden="true" />
-              </button>
-              <TxDetailPanel tx={selectedTx} categories={categories} accounts={accounts} />
-            </>
-          ) : (
-            <EmptyDetailPanel />
+        {exportCsv.isError && (
+          <p role="alert" className="mb-4 text-[15px] font-semibold text-danger">
+            {exportCsv.error.message}
+          </p>
+        )}
+
+        <div className="grid items-start gap-5 min-[1180px]:grid-cols-[minmax(0,1fr)_356px]">
+          <section
+            aria-label="Movimientos"
+            className="min-w-0 rounded-card bg-surface px-[18px] py-4 lg:px-6 lg:py-5"
+          >
+            {list.isPending ? (
+              <ListSkeleton />
+            ) : list.isError && transactions.length === 0 ? (
+              <div role="alert" className="py-10 text-center">
+                <p className="mb-5 text-lg font-semibold">No se pudieron cargar los movimientos</p>
+                <Button variant="outline" onClick={() => void list.refetch()}>
+                  Reintentar
+                </Button>
+              </div>
+            ) : transactions.length === 0 ? (
+              renderEmpty()
+            ) : (
+              days.map(({ day, transactions: items, total }, i) => {
+                // The last day may go on in the next page
+                const isComplete = i < days.length - 1 || !list.hasNextPage;
+                return (
+                  <section
+                    key={day}
+                    aria-label={getDayLabel(day, { weekday: true })}
+                    className={i > 0 ? 'mt-2.5 border-t border-line pt-4' : undefined}
+                  >
+                    <h2 className="flex justify-between gap-4 text-[15px] font-semibold tabular-nums text-ink-2">
+                      {getDayLabel(day, { weekday: true })}
+                      {total && isComplete && (
+                        <span>{formatMoney(total.amount, total.currency, { sign: true })}</span>
+                      )}
+                    </h2>
+                    {items.map((tx) => (
+                      <ListRow
+                        key={tx._id}
+                        icon={getTransactionIcon(tx, categories)}
+                        name={tx.description}
+                        meta={describe(tx)}
+                        value={formatMoney(getSignedAmount(tx), tx.currency, { sign: true })}
+                        tone={tx.type === 'income' && isClassifiable(tx) ? 'income' : 'default'}
+                        selected={tx._id === selected?._id}
+                        onClick={() => {
+                          setReviewed(0);
+                          setSelectedId(tx._id);
+                        }}
+                      />
+                    ))}
+                  </section>
+                );
+              })
+            )}
+
+            {list.hasNextPage && (
+              <div className="pt-4 text-center">
+                <Button
+                  variant="outline"
+                  disabled={list.isFetchingNextPage}
+                  onClick={() => void list.fetchNextPage()}
+                >
+                  {list.isFetchingNextPage ? 'Cargando…' : 'Mostrar más'}
+                </Button>
+              </div>
+            )}
+          </section>
+
+          {hasSidePanel && (
+            <aside
+              aria-label="Detalle del movimiento"
+              className="sticky top-5 max-h-[calc(100dvh-2.5rem)] overflow-y-auto rounded-card bg-surface p-6"
+            >
+              {panel ?? (
+                <div className="text-[15px]">
+                  <p className="text-ink-2">Elige un movimiento para ver su detalle.</p>
+                  {pendingCount > 0 && !uncategorized && (
+                    <Button
+                      variant="outline"
+                      className="mt-4"
+                      onClick={() => {
+                        setCategory('');
+                        setUncategorized(true);
+                      }}
+                    >
+                      {pendingCount === 1
+                        ? 'Clasificar el que falta'
+                        : `Clasificar los ${pendingCount} que faltan`}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </aside>
           )}
-        </aside>
+        </div>
       </div>
 
-      {/* Dialogs */}
-      <TransactionFormDialog type="income" open={incomeOpen} onOpenChange={setIncomeOpen} />
-      <TransactionFormDialog type="expense" open={expenseOpen} onOpenChange={setExpenseOpen} />
-      <TransferFormDialog open={transferOpen} onOpenChange={setTransferOpen} />
+      {/* Small screens: the detail takes the whole screen */}
+      <Dialog
+        open={!hasSidePanel && selected !== undefined}
+        onOpenChange={(isOpen) => !isOpen && closePanel()}
+      >
+        <DialogContent
+          hideClose
+          aria-describedby={undefined}
+          className="h-dvh max-h-none w-full max-w-none rounded-none px-5 pb-8 pt-4"
+        >
+          <DialogTitle className="sr-only">Detalle del movimiento</DialogTitle>
+          <div className="mx-auto max-w-lg">
+            <div className="-mx-2 mb-5 flex items-center justify-between">
+              <DialogClose asChild>
+                <Button variant="quiet" size="inline">
+                  Volver
+                </Button>
+              </DialogClose>
+              <span className="pr-2 text-[15px] text-ink-2">{progress}</span>
+            </div>
+            {panel}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle className="mb-5">Filtrar</DialogTitle>
+          <div className="grid gap-5">
+            {groups.map((group) => (
+              <div key={group.name} role="group" aria-label={group.name}>
+                <p className="mb-2.5 text-[15px] font-semibold">{group.name}</p>
+                <div className="flex flex-wrap gap-2">
+                  {group.options.map((option) => (
+                    <Chip
+                      key={option.id}
+                      active={option.active}
+                      onClick={() => group.onToggle(option.id)}
+                    >
+                      {option.label}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <div className="flex items-center justify-between gap-3">
+              {download}
+              <DialogClose asChild>
+                <Button>Ver movimientos</Button>
+              </DialogClose>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

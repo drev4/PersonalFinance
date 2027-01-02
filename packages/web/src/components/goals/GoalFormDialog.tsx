@@ -4,10 +4,11 @@ import { useEffect } from 'react';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { useCreateGoal, useUpdateGoal } from '../../hooks/useGoals';
+import { useCreateGoal, useDeleteGoal, useUpdateGoal } from '../../hooks/useGoals';
 import { formatCurrency } from '../../lib/formatters';
 import { cn } from '../../lib/utils';
 import type { Goal } from '../../types/api';
+import { DeleteAction } from '../plan/DeleteAction';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../ui/dialog';
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '../ui/form';
@@ -69,6 +70,7 @@ export function GoalFormDialog({
   const isEditing = Boolean(goal);
   const createGoal = useCreateGoal();
   const updateGoal = useUpdateGoal();
+  const deleteGoal = useDeleteGoal();
 
   const form = useForm<GoalFormValues>({
     resolver: zodResolver(goalFormSchema),
@@ -307,6 +309,16 @@ export function GoalFormDialog({
             </div>
 
             <DialogFooter>
+              {goal && (
+                <DeleteAction
+                  what={`la meta «${goal.name}»`}
+                  description="Perderás su progreso. Tus cuentas no cambian."
+                  isPending={deleteGoal.isPending}
+                  onDelete={() =>
+                    deleteGoal.mutate(goal._id, { onSuccess: () => onOpenChange(false) })
+                  }
+                />
+              )}
               <Button
                 type="button"
                 variant="outline"

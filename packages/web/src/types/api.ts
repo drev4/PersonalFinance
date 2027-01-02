@@ -133,6 +133,8 @@ export interface TransactionFilters {
   to?: string;
   search?: string;
   tags?: string[];
+  /** Only real income and expenses without a category */
+  uncategorized?: boolean;
   page?: number;
   limit?: number;
 }
@@ -429,51 +431,7 @@ export interface UpdateHoldingDTO {
   currentPrice?: number;
 }
 
-// ─── Simulators — Inputs ──────────────────────────────────────────────────────
-
-export interface MortgageInputs {
-  principal: number;
-  annualRate: number;
-  years: number;
-  fixedYears?: number;
-  variableRate?: number;
-}
-
-export interface LoanInputs {
-  principal: number;
-  annualRate: number;
-  months: number;
-  openingFee?: number;
-  otherFees?: number;
-}
-
-export interface InvestmentInputs {
-  initialAmount: number;
-  monthlyContribution: number;
-  annualReturn: number;
-  years: number;
-  inflationRate?: number;
-}
-
-export interface EarlyRepaymentInputs {
-  remainingPrincipal: number;
-  currentRate: number;
-  remainingMonths: number;
-  extraPayment: number;
-  strategy: 'reduce_quota' | 'reduce_term';
-}
-
-export interface RetirementInputs {
-  currentAge: number;
-  retirementAge: number;
-  targetMonthlyIncome: number;
-  currentSavings: number;
-  expectedReturn: number;
-  inflationRate: number;
-  lifeExpectancy: number;
-}
-
-// ─── Simulators — Results ─────────────────────────────────────────────────────
+// ─── Simulators ───────────────────────────────────────────────────────────────
 
 export interface AmortizationRow {
   month: number;
@@ -483,76 +441,11 @@ export interface AmortizationRow {
   balance: number;
 }
 
-export interface MortgageResult {
-  monthlyPayment: number;
-  totalPayment: number;
-  totalInterest: number;
-  effectiveRate: number;
-  schedule: AmortizationRow[];
-  fixedPhasePayment?: number;
-  variablePhasePayment?: number;
-}
-
-export interface LoanResult {
-  monthlyPayment: number;
-  totalPayment: number;
-  totalInterest: number;
-  tin: number;
-  tae: number;
-  schedule: AmortizationRow[];
-}
-
 export interface YearlyProjection {
   year: number;
   contributed: number;
   returns: number;
   total: number;
-  realValue?: number;
-}
-
-export interface InvestmentScenario {
-  finalValue: number;
-  totalContributed: number;
-  totalReturns: number;
-  realFinalValue?: number;
-  annualProjection: YearlyProjection[];
-}
-
-export interface InvestmentResult extends InvestmentScenario {
-  scenarios: {
-    conservative: InvestmentScenario;
-    base: InvestmentScenario;
-    optimistic: InvestmentScenario;
-  } | null;
-}
-
-export interface EarlyRepaymentResult {
-  originalSchedule: {
-    monthlyPayment: number;
-    totalInterest: number;
-    totalPayment: number;
-    remainingMonths: number;
-  };
-  newSchedule: {
-    monthlyPayment: number;
-    totalInterest: number;
-    totalPayment: number;
-    remainingMonths: number;
-  };
-  savings: {
-    interest: number;
-    months: number;
-    totalPayment: number;
-  };
-}
-
-export interface RetirementResult {
-  requiredNestEgg: number;
-  monthlySavingsNeeded: number;
-  yearsToRetirement: number;
-  projectedNestEgg: number;
-  shortfall: number;
-  annualProjection: YearlyProjection[];
 }
 
 export interface SavedSimulation {

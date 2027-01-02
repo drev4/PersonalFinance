@@ -28,8 +28,7 @@ export const dashboardKeys = {
   cashflow: (months: number) => [...dashboardKeys.all, 'cashflow', months] as const,
   spendingByCategory: (from: string, to: string) =>
     [...dashboardKeys.all, 'spending', from, to] as const,
-  upcomingRecurring: (days: number) =>
-    [...dashboardKeys.all, 'upcoming-recurring', days] as const,
+  upcomingRecurring: (days: number) => [...dashboardKeys.all, 'upcoming-recurring', days] as const,
   healthScore: () => [...dashboardKeys.all, 'health-score'] as const,
 };
 
@@ -41,9 +40,7 @@ export function useNetWorthSummary(): UseQueryResult<NetWorthSummary> {
   });
 }
 
-export function useNetWorthHistory(
-  period: NetWorthHistoryPeriod,
-): UseQueryResult<NetWorthPoint[]> {
+export function useNetWorthHistory(period: NetWorthHistoryPeriod): UseQueryResult<NetWorthPoint[]> {
   return useQuery({
     queryKey: dashboardKeys.netWorthHistory(period),
     queryFn: () => getNetWorthHistory(period),
@@ -68,6 +65,15 @@ export function useDashboardSpendingByCategory(
     queryFn: () => getDashboardSpendingByCategory(from, to),
     staleTime: STALE_TIME,
     enabled: Boolean(from) && Boolean(to),
+  });
+}
+
+/** All the spending between two days (yyyy-MM-dd, both included), also without a category. */
+export function useSpending(from: string, to: string): UseQueryResult<CategorySpendingItem[]> {
+  return useQuery({
+    queryKey: [...dashboardKeys.spendingByCategory(from, to), 'all'],
+    queryFn: () => getDashboardSpendingByCategory(from, `${to}T23:59:59.999Z`, true),
+    staleTime: STALE_TIME,
   });
 }
 

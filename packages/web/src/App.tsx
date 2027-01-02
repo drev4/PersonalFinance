@@ -24,6 +24,7 @@ const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage'));
 const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage'));
+const WelcomePage = lazy(() => import('./pages/welcome/WelcomePage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const AccountsPage = lazy(() => import('./pages/accounts/AccountsPage'));
 const AccountDetailPage = lazy(() => import('./pages/accounts/AccountDetailPage'));
@@ -31,21 +32,16 @@ const TransactionsPage = lazy(() => import('./pages/transactions/TransactionsPag
 const BudgetsPage = lazy(() => import('./pages/budgets/BudgetsPage'));
 const GoalsPage = lazy(() => import('./pages/goals/GoalsPage'));
 const HoldingsPage = lazy(() => import('./pages/holdings/HoldingsPage'));
+const SettingsPage = lazy(() => import('./pages/settings/SettingsPage'));
 const IntegrationsPage = lazy(() => import('./pages/settings/IntegrationsPage'));
 const ProfilePage = lazy(() => import('./pages/settings/ProfilePage'));
 const SecurityPage = lazy(() => import('./pages/settings/SecurityPage'));
 const CategoryRulesPage = lazy(() => import('./pages/settings/CategoryRulesPage'));
 const CategoriesPage = lazy(() => import('./pages/settings/CategoriesPage'));
 const RecurringPage = lazy(() => import('./pages/transactions/RecurringPage'));
-const CalendarPage = lazy(() => import('./pages/transactions/CalendarPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const AppLayout = lazy(() => import('./components/layout/AppLayout'));
 const SimulatorsPage = lazy(() => import('./pages/simulators/SimulatorsPage'));
-const MortgagePage = lazy(() => import('./pages/simulators/MortgagePage'));
-const LoanPage = lazy(() => import('./pages/simulators/LoanPage'));
-const InvestmentPage = lazy(() => import('./pages/simulators/InvestmentPage'));
-const EarlyRepaymentPage = lazy(() => import('./pages/simulators/EarlyRepaymentPage'));
-const RetirementPage = lazy(() => import('./pages/simulators/RetirementPage'));
 const SavedSimulationsPage = lazy(() => import('./pages/simulators/SavedSimulationsPage'));
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
 const ReportsPage = lazy(() => import('./pages/reports/ReportsPage'));
@@ -59,16 +55,19 @@ function ThemeSync(): null {
   const serverTheme = useAuthStore((s) => s.user?.preferences?.theme);
 
   useEffect(() => {
-    if (serverTheme) setTheme(serverTheme);
+    // "Like the system" is this browser's own choice: the account cannot store it
+    if (serverTheme && useThemeStore.getState().theme !== 'system') setTheme(serverTheme);
   }, [serverTheme, setTheme]);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    const system = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = (): void => {
+      const isDark = theme === 'dark' || (theme === 'system' && system.matches);
+      document.documentElement.classList.toggle('dark', isDark);
+    };
+    apply();
+    system.addEventListener('change', apply);
+    return () => system.removeEventListener('change', apply);
   }, [theme]);
 
   return null;
@@ -77,11 +76,11 @@ function ThemeSync(): null {
 function PageLoader(): React.ReactElement {
   return (
     <div
-      className="flex min-h-screen items-center justify-center bg-gray-50"
+      className="flex min-h-screen items-center justify-center bg-ground"
       aria-label="Cargando página"
       role="status"
     >
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-600 border-t-transparent" />
+      <div className="h-8 w-8 animate-spin rounded-full border-4 border-accent border-t-transparent" />
     </div>
   );
 }
@@ -103,6 +102,7 @@ const router = createBrowserRouter(
 
       {/* Rutas protegidas con AppLayout */}
       <Route element={<ProtectedRoute />}>
+        <Route path="/welcome" element={<WelcomePage />} />
         <Route element={<AppLayout />}>
           {/* Errors inside a page keep the navigation on screen */}
           <Route errorElement={<RouteErrorBoundary />}>
@@ -112,22 +112,22 @@ const router = createBrowserRouter(
             <Route path="/accounts/:id" element={<AccountDetailPage />} />
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/transactions/recurring" element={<RecurringPage />} />
-            <Route path="/transactions/calendar" element={<CalendarPage />} />
+            <Route
+              path="/transactions/calendar"
+              element={<Navigate to="/transactions/recurring" replace />}
+            />
             <Route path="/budgets" element={<BudgetsPage />} />
             <Route path="/goals" element={<GoalsPage />} />
             <Route path="/holdings" element={<HoldingsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/settings/integrations" element={<IntegrationsPage />} />
             <Route path="/settings/profile" element={<ProfilePage />} />
             <Route path="/settings/security" element={<SecurityPage />} />
             <Route path="/settings/category-rules" element={<CategoryRulesPage />} />
             <Route path="/settings/categories" element={<CategoriesPage />} />
             <Route path="/simulators" element={<SimulatorsPage />} />
-            <Route path="/simulators/mortgage" element={<MortgagePage />} />
-            <Route path="/simulators/loan" element={<LoanPage />} />
-            <Route path="/simulators/investment" element={<InvestmentPage />} />
-            <Route path="/simulators/early-repayment" element={<EarlyRepaymentPage />} />
-            <Route path="/simulators/retirement" element={<RetirementPage />} />
             <Route path="/simulators/saved" element={<SavedSimulationsPage />} />
+            <Route path="/simulators/:slug" element={<SimulatorsPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/debts" element={<DebtsPage />} />

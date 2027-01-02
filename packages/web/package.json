@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@finanzas/shared": "workspace:*",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.3",
     "@fontsource/geist": "^5.2.8",
-    "@fontsource/geist-mono": "^5.2.7",
     "@hookform/resolvers": "^5.9.2",
     "@radix-ui/react-dialog": "^1.0.5",
     "@radix-ui/react-label": "^2.0.2",
