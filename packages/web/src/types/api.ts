@@ -151,6 +151,14 @@ export interface CreateTransactionDTO {
   notes?: string;
 }
 
+export interface ImportedTransactionDTO extends CreateTransactionDTO {
+  source: 'csv_import';
+  /** Same movement, same id: what the server uses to skip the ones it already has */
+  externalId: string;
+  /** The account balance already counts it */
+  skipsBalance?: boolean;
+}
+
 export type UpdateTransactionDTO = Partial<CreateTransactionDTO>;
 
 export interface CreateTransferDTO {

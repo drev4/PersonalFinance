@@ -608,6 +608,62 @@ describe('bulkCreate()', () => {
     expect(result.duplicates).toBe(0);
   });
 
+  it('applies the category rules to the movements without category', async () => {
+    const accountId = (await makeAccount(0))._id.toHexString();
+    const ruled = new mongoose.Types.ObjectId();
+    const chosen = new mongoose.Types.ObjectId();
+    await CategoryRuleModel.create({
+      userId: new mongoose.Types.ObjectId(FAKE_USER_ID),
+      categoryId: ruled,
+      keywords: ['mercado'],
+      priority: 1,
+      isActive: true,
+    });
+    const base = {
+      userId: FAKE_USER_ID,
+      accountId,
+      type: 'expense' as const,
+      amount: 100,
+      currency: 'EUR',
+      date: new Date(),
+    };
+
+    await bulkCreate(FAKE_USER_ID, [
+      { ...base, description: 'Compra MERCADO uno' },
+      { ...base, description: 'Mercado dos', categoryId: chosen.toHexString() },
+      { ...base, description: 'Otra cosa' },
+    ]);
+
+    const saved = await TransactionModel.find({}).sort({ description: 1 }).exec();
+    expect(saved.map((t) => t.categoryId?.toHexString())).toEqual([
+      ruled.toHexString(),
+      chosen.toHexString(),
+      undefined,
+    ]);
+  });
+
+  it('never moves the balance for movements it already counted', async () => {
+    const accountId = (await makeAccount(10000))._id.toHexString();
+    const base = {
+      userId: FAKE_USER_ID,
+      accountId,
+      type: 'expense' as const,
+      currency: 'EUR',
+      date: new Date(),
+    };
+
+    await bulkCreate(FAKE_USER_ID, [
+      { ...base, amount: 300, description: 'Counted', externalId: 'a', skipsBalance: true },
+      { ...base, amount: 50, description: 'New', externalId: 'b' },
+    ]);
+    expect(await freshBalance(accountId)).toBe(9950);
+
+    const counted = await TransactionModel.findOne({ externalId: 'a' }).exec();
+    await updateTransaction(FAKE_USER_ID, counted!._id.toHexString(), { amount: 400 });
+    await deleteTransaction(FAKE_USER_ID, counted!._id.toHexString());
+    expect(await freshBalance(accountId)).toBe(9950);
+  });
+
   it('returns 0 created and 0 duplicates for empty array', async () => {
     const result = await bulkCreate(FAKE_USER_ID, []);
     expect(result.created).toBe(0);

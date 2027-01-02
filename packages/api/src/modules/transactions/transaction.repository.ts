@@ -53,6 +53,7 @@ export interface CreateTransactionDTO {
   attachments?: string[];
   source?: TransactionSource;
   externalId?: string;
+  skipsBalance?: boolean;
 }
 
 export interface UpdateTransactionDTO {
@@ -176,6 +177,7 @@ function toDocument(data: CreateTransactionDTO): Record<string, unknown> {
     attachments: data.attachments ?? [],
     source: data.source ?? 'manual',
     externalId: data.externalId,
+    skipsBalance: data.skipsBalance,
   };
 }
 

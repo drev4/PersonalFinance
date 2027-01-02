@@ -34,6 +34,8 @@ export interface ITransaction extends Document {
   recurring?: IRecurring;
   source: TransactionSource;
   externalId?: string;
+  /** Imported when the account balance already counted it: it must never move that balance. */
+  skipsBalance?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -146,6 +148,10 @@ const TransactionSchema = new Schema<ITransaction>(
     externalId: {
       type: String,
       trim: true,
+    },
+    skipsBalance: {
+      type: Boolean,
+      default: undefined,
     },
   },
   {

@@ -57,8 +57,14 @@ const CreateTransferSchema = z.object({
   tags: z.array(z.string()).optional(),
 });
 
+/** Room for 5000 movements with long descriptions; Fastify stops at 1 MB by default. */
+const MAX_BULK_BYTES = 10 * 1024 * 1024;
+
 const BulkCreateSchema = z.object({
-  transactions: z.array(CreateTransactionSchema).min(1).max(5000),
+  transactions: z
+    .array(CreateTransactionSchema.extend({ skipsBalance: z.boolean().optional() }))
+    .min(1)
+    .max(5000),
 });
 
 const ListQuerySchema = z.object({
@@ -163,20 +169,24 @@ export async function registerTransactionRoutes(fastify: FastifyInstance): Promi
   });
 
   // POST /transactions/bulk
-  fastify.post('/transactions/bulk', { preHandler: requireAuth }, async (request, reply) => {
-    const { userId } = request.user;
-    const body = BulkCreateSchema.parse(request.body);
+  fastify.post(
+    '/transactions/bulk',
+    { preHandler: requireAuth, bodyLimit: MAX_BULK_BYTES },
+    async (request, reply) => {
+      const { userId } = request.user;
+      const body = BulkCreateSchema.parse(request.body);
 
-    try {
-      const result = await bulkCreate(
-        userId,
-        body.transactions.map((t) => ({ ...t, userId })),
-      );
-      return reply.status(201).send({ data: result });
-    } catch (err) {
-      return handleTxError(err, reply);
-    }
-  });
+      try {
+        const result = await bulkCreate(
+          userId,
+          body.transactions.map((t) => ({ ...t, userId })),
+        );
+        return reply.status(201).send({ data: result });
+      } catch (err) {
+        return handleTxError(err, reply);
+      }
+    },
+  );
 
   // POST /transactions
   fastify.post('/transactions', { preHandler: requireAuth }, async (request, reply) => {

@@ -9,6 +9,7 @@ import {
   getTransactions,
   createTransaction,
   createTransfer,
+  importTransactions,
   updateTransaction,
   deleteTransaction,
   getSpendingByCategory,
@@ -22,6 +23,7 @@ import type {
   CreateTransactionDTO,
   UpdateTransactionDTO,
   CreateTransferDTO,
+  ImportedTransactionDTO,
   CategorySpending,
   CashflowData,
 } from '../types/api';
@@ -73,6 +75,24 @@ export function useCreateTransaction(): UseMutationResult<
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createTransaction,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
+      void queryClient.invalidateQueries({ queryKey: accountKeys.all });
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+      void queryClient.invalidateQueries({ queryKey: holdingKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
+    },
+  });
+}
+
+export function useImportTransactions(): UseMutationResult<
+  { created: number; duplicates: number },
+  Error,
+  ImportedTransactionDTO[]
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: importTransactions,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
