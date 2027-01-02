@@ -92,7 +92,10 @@ async function runStockPriceUpdate(): Promise<void> {
       getUniqueSymbolsByType('bond'),
     ]);
 
-    const allSymbols = [...new Set([...stockSymbols, ...etfSymbols, ...bondSymbols])];
+    // Imported holdings outside the US have their ISIN as symbol, and Finnhub has no quote for it
+    const allSymbols = [...new Set([...stockSymbols, ...etfSymbols, ...bondSymbols])].filter(
+      (symbol) => !/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(symbol),
+    );
 
     if (allSymbols.length === 0) {
       logger.info('No stock/ETF/bond holdings found — skipping Finnhub fetch');

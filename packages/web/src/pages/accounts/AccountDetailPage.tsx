@@ -25,7 +25,7 @@ import {
   isLiabilityType,
 } from '../../lib/formatters';
 import { getIcon } from '../../lib/icons';
-import { hasPrice } from '../../lib/portfolio';
+import { getHoldingName, hasPrice } from '../../lib/portfolio';
 import { useUiStore } from '../../stores/uiStore';
 
 const BACK = { to: '/accounts', label: 'Cuentas' };
@@ -155,7 +155,7 @@ export default function AccountDetailPage(): React.ReactElement {
                 <ListRow
                   key={h._id}
                   icon={ASSET_TYPES[h.assetType].icon}
-                  name={h.symbol}
+                  name={getHoldingName(h)}
                   meta={ASSET_TYPES[h.assetType].label}
                   value={hasPrice(h) ? formatMoney(h.currentValue, h.currency) : 'Sin precio'}
                 />

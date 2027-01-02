@@ -3,6 +3,7 @@ import type React from 'react';
 import { Link } from 'react-router-dom';
 import { usePortfolioSummary } from '../../hooks/useHoldings';
 import { formatCurrency, formatPercentage } from '../../lib/formatters';
+import { getHoldingName } from '../../lib/portfolio';
 import { cn } from '../../lib/utils';
 import type { HoldingWithValue } from '../../types/api';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/card';
@@ -54,13 +55,13 @@ function HoldingItem({ holding }: HoldingItemProps): React.ReactElement {
         aria-hidden="true"
       >
         <span className="text-xs font-bold" style={{ color: assetColor }}>
-          {holding.symbol.slice(0, 2)}
+          {getHoldingName(holding).slice(0, 2)}
         </span>
       </div>
 
       {/* Symbol + exchange */}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-gray-800">{holding.symbol}</p>
+        <p className="truncate text-sm font-medium text-gray-800">{getHoldingName(holding)}</p>
         <p className="text-xs text-gray-400">
           {holding.portfolioPercentage > 0
             ? `${formatPercentage(holding.portfolioPercentage, 1)} del portfolio`

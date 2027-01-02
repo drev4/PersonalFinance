@@ -11,6 +11,7 @@ import BinanceConnectDialog from '../integrations/BinanceConnectDialog';
 import { ListRow } from '../ui/list-row';
 import { SectionCard } from '../ui/section-card';
 import ImportCsvDialog from './ImportCsvDialog';
+import { ImportStatementDialog } from './ImportStatementDialog';
 
 function describeSync(status: IntegrationStatus | undefined): string {
   if (!status) return 'Se actualiza solo';
@@ -26,7 +27,7 @@ export function DataSourcesCard(): React.ReactElement {
   const queryClient = useQueryClient();
   const integrations = useIntegrations();
   const sync = useTriggerSync();
-  const [dialog, setDialog] = useState<'binance' | 'csv' | null>(null);
+  const [dialog, setDialog] = useState<'binance' | 'statement' | 'csv' | null>(null);
 
   const binance = integrations.data?.find((i) => i.provider === 'binance' && i.connected);
   const isSyncing = binance?.lastSyncStatus === 'pending' || sync.isPending;
@@ -60,8 +61,16 @@ export function DataSourcesCard(): React.ReactElement {
       )}
       <ListRow
         icon={FileSpreadsheet}
-        name="Archivo de tu bróker"
-        meta="CSV"
+        name="DEGIRO o MyInvestor"
+        meta="Con la fecha de cada movimiento"
+        value="Importar"
+        tone="action"
+        onClick={() => setDialog('statement')}
+      />
+      <ListRow
+        icon={FileSpreadsheet}
+        name="Otro bróker"
+        meta="CSV con tus posiciones"
         value="Importar"
         tone="action"
         onClick={() => setDialog('csv')}
@@ -84,6 +93,7 @@ export function DataSourcesCard(): React.ReactElement {
         open={dialog === 'binance'}
         onOpenChange={(open) => setDialog(open ? 'binance' : null)}
       />
+      {dialog === 'statement' && <ImportStatementDialog onClose={() => setDialog(null)} />}
       <ImportCsvDialog open={dialog === 'csv'} onOpenChange={(open) => !open && setDialog(null)} />
     </SectionCard>
   );

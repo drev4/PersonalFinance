@@ -5,6 +5,7 @@ import type React from 'react';
 import { useAddDividend } from '../../hooks/useHoldings';
 import { amountToCents, cleanAmount } from '../../lib/amountInput';
 import { getApiErrorMessage } from '../../lib/apiError';
+import { getHoldingName } from '../../lib/portfolio';
 import type { HoldingWithValue, IncomeType } from '../../types/api';
 import { Button } from '../ui/button';
 import { Chip } from '../ui/chip';
@@ -79,7 +80,7 @@ export function IncomeDialog({
             >
               {holdings.map((h) => (
                 <option key={h._id} value={h._id}>
-                  {h.symbol}
+                  {getHoldingName(h)}
                 </option>
               ))}
             </Select>

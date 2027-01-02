@@ -12,6 +12,7 @@ export interface Holding {
   accountId: string;
   assetType: AssetType;
   symbol: string;
+  name?: string;
   exchange?: string;
   quantity: string;
   averageBuyPrice: number;

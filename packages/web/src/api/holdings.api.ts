@@ -1,10 +1,14 @@
 import { apiClient } from '../lib/api';
 import type {
+  AccountPerformance,
   AddDividendDTO,
   Holding,
   HoldingIncome,
+  HoldingOperations,
   HoldingWithValue,
   IncomeHistory,
+  ImportOperationsDTO,
+  ImportOperationsResult,
   ImportResult,
   PortfolioSummary,
   TickerSearchResult,
@@ -51,6 +55,26 @@ export async function importFromCsv(accountId: string, csvContent: string): Prom
     accountId,
     csvContent,
   });
+  return response.data.data;
+}
+
+export async function importOperations(data: ImportOperationsDTO): Promise<ImportOperationsResult> {
+  const response = await apiClient.post<{ data: ImportOperationsResult }>(
+    '/holdings/import-operations',
+    data,
+  );
+  return response.data.data;
+}
+
+export async function getPerformance(): Promise<AccountPerformance[]> {
+  const response = await apiClient.get<{ data: AccountPerformance[] }>('/holdings/performance');
+  return response.data.data;
+}
+
+export async function getHoldingOperations(holdingId: string): Promise<HoldingOperations> {
+  const response = await apiClient.get<{ data: HoldingOperations }>(
+    `/holdings/${holdingId}/operations`,
+  );
   return response.data.data;
 }
 

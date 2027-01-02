@@ -212,18 +212,22 @@ export default function PortfolioScreen() {
   };
 
   const handleDelete = (holding: HoldingWithValue) => {
-    Alert.alert('Eliminar posición', `¿Seguro que deseas eliminar ${holding.symbol}?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: () =>
-          deleteHolding(holding._id, {
-            onSuccess: () => refetch(),
-            onError: () => Alert.alert('Error', 'No se pudo eliminar'),
-          }),
-      },
-    ]);
+    Alert.alert(
+      'Eliminar posición',
+      `¿Seguro que deseas eliminar ${holding.name ?? holding.symbol}?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: () =>
+            deleteHolding(holding._id, {
+              onSuccess: () => refetch(),
+              onError: () => Alert.alert('Error', 'No se pudo eliminar'),
+            }),
+        },
+      ],
+    );
   };
 
   const handleOpenIncomeModal = (holding: HoldingWithValue) => {
@@ -467,7 +471,7 @@ export default function PortfolioScreen() {
                     ]}
                   />
                   <View style={styles.holdingInfo}>
-                    <Text style={styles.holdingSymbol}>{item.symbol}</Text>
+                    <Text style={styles.holdingSymbol}>{item.name ?? item.symbol}</Text>
                     <Text style={styles.holdingDetails}>
                       {item.quantity} @ {formatCurrency(item.averageBuyPrice)}
                     </Text>
@@ -564,7 +568,7 @@ export default function PortfolioScreen() {
                 <ChevronLeft size={20} color={colors.text} />
               </TouchableOpacity>
               <Text style={styles.modalNavTitle}>
-                {incomeModalHolding?.symbol} —{' '}
+                {incomeModalHolding?.name ?? incomeModalHolding?.symbol} —{' '}
                 {incomeView === 'form' ? 'Registrar ingreso' : 'Dividendos'}
               </Text>
               <View style={{ width: 36 }} />
@@ -770,7 +774,7 @@ export default function PortfolioScreen() {
                 <ChevronLeft size={20} color={colors.text} />
               </TouchableOpacity>
               <Text style={styles.modalNavTitle}>
-                {alertsHolding?.symbol} —{' '}
+                {alertsHolding?.name ?? alertsHolding?.symbol} —{' '}
                 {alertView === 'form' ? 'Nueva alerta' : 'Alertas de precio'}
               </Text>
               <View style={{ width: 36 }} />
@@ -878,7 +882,7 @@ export default function PortfolioScreen() {
                   <Text style={styles.formLabel}>Precio objetivo *</Text>
                   <View style={styles.priceInputRow}>
                     <Text style={styles.currencyPrefix}>
-                      {alertsHolding?.currency === 'EUR' ? '€' : alertsHolding?.currency ?? '€'}
+                      {alertsHolding?.currency === 'EUR' ? '€' : (alertsHolding?.currency ?? '€')}
                     </Text>
                     <TextInput
                       style={styles.priceInput}

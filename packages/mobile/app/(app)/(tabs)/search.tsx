@@ -252,12 +252,16 @@ export default function SearchScreen(): React.ReactElement {
 
   const holdingResults: ResultItem[] = hasQuery
     ? ((holdingsData as HoldingWithValue[] | undefined) ?? [])
-        .filter((h) => h.symbol.toLowerCase().includes(q) || h.assetType.toLowerCase().includes(q))
+        .filter(
+          (h) =>
+            `${h.symbol} ${h.name ?? ''}`.toLowerCase().includes(q) ||
+            h.assetType.toLowerCase().includes(q),
+        )
         .slice(0, 4)
         .map((h) => ({
           id: h._id,
           group: 'holding',
-          label: h.symbol,
+          label: h.name ?? h.symbol,
           sublabel: h.assetType.toUpperCase(),
           meta: `${h.pnl >= 0 ? '+' : ''}${h.pnlPercentage.toFixed(2)}%`,
           metaColor: h.pnl >= 0 ? colors.income : colors.expense,

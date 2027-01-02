@@ -14,6 +14,12 @@ import {
   getHoldingIncomeHistory,
   HoldingError,
 } from './holding.service.js';
+import { OPERATION_TYPES } from './investmentOperation.model.js';
+import {
+  getHoldingOperations,
+  getPerformance,
+  importOperations,
+} from './investmentOperation.service.js';
 
 // ---------------------------------------------------------------------------
 // Validation schemas
@@ -57,6 +63,43 @@ const MAX_CSV_LENGTH = 1024 * 1024;
 const ImportCsvSchema = z.object({
   accountId: z.string().min(1, 'accountId is required'),
   csvContent: z.string().min(1, 'csvContent is required'),
+});
+
+/** Of an import of MAX_OPERATIONS, which does not fit in Fastify's default limit */
+const IMPORT_BODY_LIMIT = 5 * 1024 * 1024;
+const MAX_OPERATIONS = 5000;
+
+const isTrade = (type: string): boolean => type === 'buy' || type === 'sell';
+
+const ImportOperationsSchema = z.object({
+  accountId: z.string().regex(/^[0-9a-f]{24}$/i),
+  currency: z.string().length(3).toUpperCase(),
+  cashBalance: z.number().int().optional(),
+  operations: z
+    .array(
+      z
+        .object({
+          externalId: z.string().min(1).max(300),
+          type: z.enum(OPERATION_TYPES),
+          date: z.iso.datetime().transform((date) => new Date(date)),
+          isin: z
+            .string()
+            .regex(/^[A-Z]{2}[A-Z0-9]{9}\d$/)
+            .optional(),
+          name: z.string().min(1).max(200).optional(),
+          exchange: z.string().min(1).max(20).optional(),
+          assetType: z.enum(['stock', 'etf']).optional(),
+          quantity: z.number().positive().optional(),
+          amount: z.number().int(),
+          costs: z.number().int().min(0).optional(),
+          notes: z.string().max(200).optional(),
+        })
+        .refine((op) => !isTrade(op.type) || (op.isin && op.quantity), {
+          message: 'Trades need isin and quantity',
+        }),
+    )
+    .min(1)
+    .max(MAX_OPERATIONS),
 });
 
 const SearchQuerySchema = z.object({
@@ -141,6 +184,40 @@ export async function registerHoldingsRoutes(fastify: FastifyInstance): Promise<
       try {
         const result = await importFromCsv(userId, body.accountId, body.csvContent);
         return reply.status(201).send({ data: result });
+      } catch (err) {
+        return handleHoldingError(err, reply);
+      }
+    },
+  );
+
+  // POST /holdings/import-operations — dated movements of a broker statement
+  fastify.post(
+    '/holdings/import-operations',
+    { preHandler: requireAuth, bodyLimit: IMPORT_BODY_LIMIT },
+    async (request, reply) => {
+      const body = ImportOperationsSchema.parse(request.body);
+      try {
+        const result = await importOperations(request.user.userId, body);
+        return reply.status(201).send({ data: result });
+      } catch (err) {
+        return handleHoldingError(err, reply);
+      }
+    },
+  );
+
+  // GET /holdings/performance
+  fastify.get('/holdings/performance', { preHandler: requireAuth }, async (request, reply) => {
+    return reply.send({ data: await getPerformance(request.user.userId) });
+  });
+
+  // GET /holdings/:id/operations
+  fastify.get(
+    '/holdings/:id([0-9a-fA-F]{24})/operations',
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      try {
+        return reply.send({ data: await getHoldingOperations(request.user.userId, id) });
       } catch (err) {
         return handleHoldingError(err, reply);
       }

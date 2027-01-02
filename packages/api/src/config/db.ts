@@ -49,6 +49,7 @@ export async function ensureIndexes(): Promise<void> {
       { BudgetModel },
       { GoalModel },
       { HoldingModel },
+      { InvestmentOperationModel },
       { NotificationModel },
       { NetWorthSnapshotModel },
       { AuditLogModel },
@@ -60,6 +61,7 @@ export async function ensureIndexes(): Promise<void> {
       import('../modules/budgets/budget.model.js'),
       import('../modules/goals/goal.model.js'),
       import('../modules/holdings/holding.model.js'),
+      import('../modules/holdings/investmentOperation.model.js'),
       import('../modules/notifications/notification.model.js'),
       import('../modules/dashboard/netWorthSnapshot.model.js'),
       import('../modules/audit/auditLog.model.js'),
@@ -75,14 +77,13 @@ export async function ensureIndexes(): Promise<void> {
       BudgetModel,
       GoalModel,
       HoldingModel,
+      InvestmentOperationModel,
       NotificationModel,
       NetWorthSnapshotModel,
       AuditLogModel,
     ];
 
-    const results = await Promise.allSettled(
-      models.map((model) => model.createIndexes()),
-    );
+    const results = await Promise.allSettled(models.map((model) => model.createIndexes()));
 
     const failures = results.filter((r) => r.status === 'rejected');
     if (failures.length > 0) {

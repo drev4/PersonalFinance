@@ -355,6 +355,9 @@ export interface Holding {
   accountId: string;
   assetType: AssetType;
   symbol: string;
+  /** Only in those imported from a broker statement */
+  isin?: string;
+  name?: string;
   exchange?: string;
   quantity: string;
   averageBuyPrice: number;
@@ -424,6 +427,71 @@ export interface ImportResult {
   created: number;
   updated: number;
   errors: string[];
+}
+
+export type OperationType =
+  | 'buy'
+  | 'sell'
+  | 'dividend'
+  | 'adjustment'
+  | 'fee'
+  | 'interest'
+  | 'deposit'
+  | 'withdrawal';
+
+export interface ImportedOperationDTO {
+  /** Same movement, same id: what the server uses to skip the ones it already has */
+  externalId: string;
+  type: OperationType;
+  /** ISO, with the time of the broker as if it were UTC */
+  date: string;
+  isin?: string;
+  name?: string;
+  exchange?: string;
+  assetType?: 'stock' | 'etf';
+  quantity?: number;
+  /** Signed cents, costs included */
+  amount: number;
+  costs?: number;
+  notes?: string;
+}
+
+export interface ImportOperationsDTO {
+  accountId: string;
+  currency: string;
+  operations: ImportedOperationDTO[];
+  /** Cents not invested that the account is left with */
+  cashBalance?: number;
+}
+
+export interface ImportOperationsResult {
+  created: number;
+  duplicates: number;
+  positions: number;
+  /** Names of those sold beyond what the files say was bought */
+  incomplete: string[];
+}
+
+export interface InvestmentOperation extends ImportedOperationDTO {
+  _id: string;
+  currency: string;
+}
+
+export interface HoldingOperations {
+  /** Newest first */
+  operations: InvestmentOperation[];
+  gain: number | null;
+  /** Percentage; null under a year */
+  annualReturn: number | null;
+}
+
+export interface AccountPerformance {
+  accountId: string;
+  currency: string;
+  since: string;
+  gain: number;
+  annualReturn: number | null;
+  unpriced: number;
 }
 
 export interface CreateHoldingDTO {

@@ -10,6 +10,7 @@ import type { CreateHoldingDTO, UpdateHoldingDTO } from './holding.repository.js
 import { HoldingIncomeModel, type IHoldingIncome, type IncomeType } from './holdingIncome.model.js';
 import { getLatestQuotes, searchCrypto } from './integrations/coinmarketcap.client.js';
 import { getQuote, searchSymbol } from './integrations/finnhub.client.js';
+import { InvestmentOperationModel } from './investmentOperation.model.js';
 
 const logger = pino({ name: 'holding.service' });
 
@@ -56,8 +57,14 @@ export interface AddIncomeDTO {
   notes?: string;
 }
 
+/** Typed by the user or taken from a broker statement */
+type IncomeRecord = Pick<IHoldingIncome, '_id' | 'amount' | 'currency' | 'date'> & {
+  type: string;
+  notes?: string;
+};
+
 export interface IncomeHistory {
-  records: IHoldingIncome[];
+  records: IncomeRecord[];
   totalYtd: number;
 }
 
@@ -395,10 +402,21 @@ export async function updateHolding(
 
   // If accountId is changing, validate new account ownership
   if (dto.accountId !== undefined && dto.accountId !== existing.accountId.toHexString()) {
+    if (existing.isin) {
+      // Its movements would stay behind in the old account
+      throw new HoldingError('IMPORTED_HOLDING', 'Imported holdings cannot change account', 409);
+    }
     await validateAccountOwnership(userId, dto.accountId);
   }
 
-  const updated = await holdingRepository.update(holdingId, userId, dto);
+  // The form sends the price in whole cents even when nobody touched it
+  const isNewPrice =
+    dto.currentPrice !== undefined && dto.currentPrice !== Math.round(existing.currentPrice ?? 0);
+  const updated = await holdingRepository.update(holdingId, userId, {
+    ...dto,
+    ...(!isNewPrice && { currentPrice: undefined }),
+    ...(isNewPrice && { priceUpdatedAt: new Date() }),
+  });
   if (updated === null) {
     throw new HoldingError('HOLDING_NOT_FOUND', 'Holding not found', 404);
   }
@@ -412,10 +430,19 @@ export async function updateHolding(
 }
 
 export async function deleteHolding(userId: string, holdingId: string): Promise<void> {
-  const deleted = await holdingRepository.deleteHolding(holdingId, userId);
-  if (!deleted) {
+  const holding = await holdingRepository.findById(holdingId, userId);
+  if (holding === null) {
     throw new HoldingError('HOLDING_NOT_FOUND', 'Holding not found', 404);
   }
+  if (holding.isin) {
+    // Otherwise it would still count in the returns, and importing again would skip it
+    await InvestmentOperationModel.deleteMany({
+      userId: holding.userId,
+      accountId: holding.accountId,
+      isin: holding.isin,
+    });
+  }
+  await holdingRepository.deleteHolding(holdingId, userId);
 
   // Invalidate dashboard cache
   import('../dashboard/dashboard.service.js')
@@ -634,7 +661,17 @@ export async function getPortfolioSummary(userId: string): Promise<PortfolioSumm
     },
     { $group: { _id: null, total: { $sum: '$amount' } } },
   ]);
-  const totalDividendsYtd = ytdResult?.total ?? 0;
+  const [importedYtd] = await InvestmentOperationModel.aggregate<{ total: number }>([
+    {
+      $match: {
+        userId: new mongoose.Types.ObjectId(userId),
+        type: 'dividend',
+        date: { $gte: startOfYear },
+      },
+    },
+    { $group: { _id: null, total: { $sum: '$amount' } } },
+  ]);
+  const totalDividendsYtd = (ytdResult?.total ?? 0) + (importedYtd?.total ?? 0);
 
   // Group by assetType
   const byTypeMap = new Map<string, number>();
@@ -695,12 +732,23 @@ export async function getHoldingIncomeHistory(
     throw new HoldingError('HOLDING_NOT_FOUND', 'Holding not found', 404);
   }
 
-  const records = await HoldingIncomeModel.find({
+  const typed = await HoldingIncomeModel.find({
     holdingId: new mongoose.Types.ObjectId(holdingId),
     userId: new mongoose.Types.ObjectId(userId),
   })
     .sort({ date: -1 })
     .exec();
+  const imported = holding.isin
+    ? await InvestmentOperationModel.find({
+        userId: holding.userId,
+        accountId: holding.accountId,
+        isin: holding.isin,
+        type: 'dividend',
+      }).lean()
+    : [];
+  const records: IncomeRecord[] = [...typed, ...imported].sort(
+    (a, b) => b.date.getTime() - a.date.getTime(),
+  );
 
   const startOfYear = new Date(new Date().getFullYear(), 0, 1);
   const totalYtd = records

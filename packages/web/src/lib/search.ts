@@ -20,7 +20,7 @@ import type { Account, Category, Goal, HoldingWithValue, Transaction } from '../
 import { toLocalDay } from './days';
 import { formatMoney, getAccountTypeLabel, getSignedAmount } from './formatters';
 import { getTransactionIcon } from './icons';
-import { formatPercent, hasPrice } from './portfolio';
+import { formatPercent, getHoldingName, hasPrice } from './portfolio';
 
 export interface SearchResult {
   id: string;
@@ -144,14 +144,14 @@ export function getSearchResults(data: SearchData): SearchResult[] {
     );
 
   const holdings = data.holdings
-    .filter((h) => matches(h.symbol, h.assetType))
+    .filter((h) => matches(h.symbol, h.name, h.isin, h.assetType))
     .slice(0, MAX_PER_KIND)
     .map(
       (h): SearchResult => ({
         id: h._id,
         group: 'Inversiones',
         icon: TrendingUp,
-        name: h.symbol,
+        name: getHoldingName(h),
         meta: h.assetType.toUpperCase(),
         value: hasPrice(h)
           ? `${h.pnl < 0 ? '−' : '+'}${formatPercent(h.pnlPercentage)}`

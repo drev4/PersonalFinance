@@ -281,7 +281,7 @@ export default function ImportCsvDialog({
         <DialogHeader>
           <DialogTitle>Importar desde CSV</DialogTitle>
           <DialogDescription>
-            Importa tus posiciones desde DeGiro, eToro u otros brokers en formato CSV.
+            Importa tus posiciones desde eToro u otros brokers en formato CSV.
           </DialogDescription>
         </DialogHeader>
 
@@ -290,9 +290,6 @@ export default function ImportCsvDialog({
           <div className="rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-700">
             <p className="font-semibold mb-1">Formatos soportados:</p>
             <ul className="list-disc list-inside space-y-0.5 text-xs">
-              <li>
-                <strong>DeGiro</strong> — Exporta desde Cuenta &rsaquo; Historial de posiciones
-              </li>
               <li>
                 <strong>eToro</strong> — Exporta desde Portafolio &rsaquo; Extracto de cuenta
               </li>

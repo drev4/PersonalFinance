@@ -13,6 +13,7 @@ import {
   useUpdateHolding,
 } from '../../hooks/useHoldings';
 import { getApiErrorMessage } from '../../lib/apiError';
+import { getHoldingName } from '../../lib/portfolio';
 import { cn } from '../../lib/utils';
 import type { HoldingWithValue, AssetType } from '../../types/api';
 import { DeleteAction } from '../plan/DeleteAction';
@@ -292,7 +293,9 @@ export default function HoldingFormDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {isEditing ? `Editar ${editing?.symbol ?? 'inversión'}` : 'Añadir inversión'}
+            {isEditing
+              ? `Editar ${editing ? getHoldingName(editing) : 'inversión'}`
+              : 'Añadir inversión'}
           </DialogTitle>
         </DialogHeader>
 
@@ -622,7 +625,7 @@ export default function HoldingFormDialog({
 
             <DialogFooter>
               <DeleteAction
-                what={editing.symbol}
+                what={getHoldingName(editing)}
                 description="Dejará de contar en tu patrimonio. Esta acción no se puede deshacer."
                 isPending={deleteMutation.isPending}
                 onDelete={() => deleteMutation.mutate(editing._id, { onSuccess: close })}
