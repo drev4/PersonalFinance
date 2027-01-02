@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type React from 'react';
+import { flushSync } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { ImportDialog } from '../../components/transactions/ImportDialog';
 import { isClassifiable, TransactionPanel } from '../../components/transactions/TransactionPanel';
@@ -136,9 +137,12 @@ function Transactions(): React.ReactElement {
   }
 
   function handleSaved(): void {
-    if (isPending) setReviewed((count) => count + 1);
-    if (next) setSelectedId(next._id);
-    else if (isPending || !hasSidePanel) closePanel();
+    // At once: if the refreshed list, without this movement, came first, the detail would close
+    flushSync(() => {
+      if (isPending) setReviewed((count) => count + 1);
+      if (next) setSelectedId(next._id);
+      else if (isPending || !hasSidePanel) closePanel();
+    });
   }
 
   function clearFilters(): void {
