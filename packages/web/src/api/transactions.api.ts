@@ -6,7 +6,7 @@ import type {
   CreateTransactionDTO,
   UpdateTransactionDTO,
   CreateTransferDTO,
-  ImportedTransactionDTO,
+  ImportTransactionsDTO,
   CategorySpending,
   CashflowData,
 } from '../types/api';
@@ -39,11 +39,11 @@ export async function createTransaction(data: CreateTransactionDTO): Promise<Tra
 }
 
 export async function importTransactions(
-  transactions: ImportedTransactionDTO[],
+  data: ImportTransactionsDTO,
 ): Promise<{ created: number; duplicates: number }> {
   const response = await apiClient.post<{ data: { created: number; duplicates: number } }>(
     '/transactions/bulk',
-    { transactions },
+    data,
   );
   return response.data.data;
 }

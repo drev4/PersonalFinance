@@ -23,7 +23,7 @@ import type {
   CreateTransactionDTO,
   UpdateTransactionDTO,
   CreateTransferDTO,
-  ImportedTransactionDTO,
+  ImportTransactionsDTO,
   CategorySpending,
   CashflowData,
 } from '../types/api';
@@ -88,7 +88,7 @@ export function useCreateTransaction(): UseMutationResult<
 export function useImportTransactions(): UseMutationResult<
   { created: number; duplicates: number },
   Error,
-  ImportedTransactionDTO[]
+  ImportTransactionsDTO
 > {
   const queryClient = useQueryClient();
   return useMutation({

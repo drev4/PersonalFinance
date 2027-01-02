@@ -35,7 +35,7 @@ function ImportForm({ initialAccountId, onShow, onClose }: ImportFormProps): Rea
   const importTransactions = useImportTransactions();
   const [chosenAccountId, setAccountId] = useState(initialAccountId);
   const [statement, setStatement] = useState<Statement | null>(null);
-  const [balanceMode, setBalanceMode] = useState<'keep' | 'add' | null>(null);
+  const [balanceMode, setBalanceMode] = useState<'set' | 'keep' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const accounts = allAccounts.filter((a) => a.isActive && BANK_ACCOUNTS.includes(a.type));
@@ -62,9 +62,13 @@ function ImportForm({ initialAccountId, onShow, onClose }: ImportFormProps): Rea
       return;
     }
     setError(null);
-    importTransactions.mutate(toTransactions(statement, account._id, balanceMode === 'keep'), {
-      onError: (err) => setError(getApiErrorMessage(err)),
-    });
+    importTransactions.mutate(
+      {
+        transactions: toTransactions(statement, account._id),
+        ...(balanceMode === 'set' && { finalBalance: statement.balance }),
+      },
+      { onError: (err) => setError(getApiErrorMessage(err)) },
+    );
   }
 
   if (result && statement && account) {
@@ -79,6 +83,11 @@ function ImportForm({ initialAccountId, onShow, onClose }: ImportFormProps): Rea
           {result.duplicates > 0 && (
             <p className="text-ink-2">
               {count(result.duplicates, 'ya estaba y se ha saltado', 'ya estaban y se han saltado')}
+            </p>
+          )}
+          {balanceMode === 'set' && (
+            <p className="text-ink-2">
+              Saldo de {account.name}: {formatMoney(statement.balance, statement.currency)}
             </p>
           )}
         </div>
@@ -150,17 +159,21 @@ function ImportForm({ initialAccountId, onShow, onClose }: ImportFormProps): Rea
 
       {statement && account && !wrongCurrency && (
         <fieldset className="text-[15px]">
-          <legend className="mb-1 font-semibold">
-            ¿El saldo de {account.name} ya cuenta estos movimientos?
-          </legend>
+          <legend className="mb-1 font-semibold">Saldo de {account.name}</legend>
           <p className="mb-2 text-[13px] text-ink-2">
-            Aquí tienes {formatMoney(account.currentBalance, account.currency)}. El extracto termina
-            con {formatMoney(statement.balance, statement.currency)}.
+            Último movimiento del extracto: {getDayLabel(statement.to)}. Su saldo no cuenta lo que
+            hayas apuntado después.
           </p>
           {(
             [
-              ['keep', 'Sí, no cambies el saldo'],
-              ['add', 'No, suma los movimientos nuevos'],
+              [
+                'set',
+                `Poner el del extracto: ${formatMoney(statement.balance, statement.currency)}`,
+              ],
+              [
+                'keep',
+                `Dejar el que tiene: ${formatMoney(account.currentBalance, account.currency)}`,
+              ],
             ] as const
           ).map(([mode, label]) => (
             <label key={mode} className="flex min-h-11 cursor-pointer items-center gap-3">

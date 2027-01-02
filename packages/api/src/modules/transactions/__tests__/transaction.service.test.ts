@@ -664,6 +664,29 @@ describe('bulkCreate()', () => {
     expect(await freshBalance(accountId)).toBe(9950);
   });
 
+  it('leaves the account with the final balance, also when nothing is new', async () => {
+    const accountId = (await makeAccount(10000))._id.toHexString();
+    const movement = {
+      userId: FAKE_USER_ID,
+      accountId,
+      type: 'expense' as const,
+      amount: 300,
+      currency: 'EUR',
+      date: new Date(),
+      description: 'Statement',
+      externalId: 'a',
+      skipsBalance: true,
+    };
+
+    await bulkCreate(FAKE_USER_ID, [movement], 7700);
+    expect(await freshBalance(accountId)).toBe(7700);
+
+    await AccountModel.updateOne({ _id: accountId }, { currentBalance: 99900 });
+    const again = await bulkCreate(FAKE_USER_ID, [movement], -500);
+    expect(again).toEqual({ created: 0, duplicates: 1 });
+    expect(await freshBalance(accountId)).toBe(-500);
+  });
+
   it('returns 0 created and 0 duplicates for empty array', async () => {
     const result = await bulkCreate(FAKE_USER_ID, []);
     expect(result.created).toBe(0);

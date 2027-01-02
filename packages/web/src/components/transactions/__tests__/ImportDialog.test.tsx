@@ -5,11 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../../../test/server';
 import { createWrapper } from '../../../test/utils';
 import { makeXlsx, STATEMENT_ROWS } from '../../../test/xlsx';
-import type { ImportedTransactionDTO } from '../../../types/api';
+import type { ImportTransactionsDTO } from '../../../types/api';
 import { ImportDialog } from '../ImportDialog';
 
 const BASE = 'http://localhost:3001';
-let sent: ImportedTransactionDTO[][];
+let sent: ImportTransactionsDTO[];
 const onShow = vi.fn();
 
 const account = (_id: string, name: string, extra = {}): Record<string, unknown> => ({
@@ -17,7 +17,7 @@ const account = (_id: string, name: string, extra = {}): Record<string, unknown>
   name,
   type: 'checking',
   currency: 'EUR',
-  currentBalance: 244000,
+  currentBalance: 100000,
   isActive: true,
   ...extra,
 });
@@ -37,10 +37,9 @@ beforeEach(() => {
       }),
     ),
     http.post(`${BASE}/transactions/bulk`, async ({ request }) => {
-      const { transactions } = (await request.json()) as {
-        transactions: ImportedTransactionDTO[];
-      };
-      sent.push(transactions);
+      const body = (await request.json()) as ImportTransactionsDTO;
+      const { transactions } = body;
+      sent.push(body);
       const fresh = transactions.filter((t) => !known.has(t.externalId));
       fresh.forEach((t) => known.add(t.externalId));
       return HttpResponse.json(
@@ -76,10 +75,11 @@ describe('ImportDialog', () => {
     expect(screen.queryByRole('option', { name: 'Bolsa' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Importar' })).toBeDisabled();
 
-    fireEvent.click(screen.getByLabelText('Sí, no cambies el saldo'));
+    fireEvent.click(screen.getByLabelText(/^Dejar el que tiene: 1\.000,00/));
     fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
     expect(await screen.findByText('5 movimientos importados')).toBeInTheDocument();
-    expect(sent[0]?.every((t) => t.accountId === 'acc-1' && t.skipsBalance)).toBe(true);
+    expect(sent[0]?.transactions.every((t) => t.accountId === 'acc-1')).toBe(true);
+    expect(sent[0]).not.toHaveProperty('finalBalance');
 
     fireEvent.click(screen.getByRole('button', { name: 'Ver movimientos' }));
     expect(onShow).toHaveBeenCalledWith({
@@ -90,11 +90,12 @@ describe('ImportDialog', () => {
 
     renderDialog();
     await choose('acc-1');
-    fireEvent.click(screen.getByLabelText('No, suma los movimientos nuevos'));
+    fireEvent.click(screen.getByLabelText(/^Poner el del extracto: 2\.440,00/));
     fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
     expect(await screen.findByText('No había movimientos nuevos')).toBeInTheDocument();
     expect(screen.getByText('5 ya estaban y se han saltado')).toBeInTheDocument();
-    expect(sent[1]?.some((t) => t.skipsBalance)).toBe(false);
+    expect(screen.getByText(/Saldo de Nómina: 2\.440,00/)).toBeInTheDocument();
+    expect(sent[1]?.finalBalance).toBe(244000);
   });
 
   it('does not mix currencies', async () => {
