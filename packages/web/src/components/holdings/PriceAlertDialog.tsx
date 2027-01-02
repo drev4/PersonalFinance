@@ -8,6 +8,7 @@ import {
   useTogglePriceAlert,
 } from '../../hooks/usePriceAlerts';
 import { formatCurrency } from '../../lib/formatters';
+import { getHoldingName } from '../../lib/portfolio';
 import { cn } from '../../lib/utils';
 import type { HoldingWithValue, PriceAlert } from '../../types/api';
 import { Button } from '../ui/button';
@@ -193,7 +194,7 @@ export default function PriceAlertDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Bell className="h-4 w-4 text-amber-500" aria-hidden="true" />
-            Alertas de precio — {holding.symbol}
+            Alertas de precio — {getHoldingName(holding)}
           </DialogTitle>
         </DialogHeader>
 

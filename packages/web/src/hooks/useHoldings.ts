@@ -4,19 +4,26 @@ import {
   addDividend,
   getHoldings,
   getHoldingIncome,
+  getHoldingOperations,
+  getPerformance,
   getPortfolioSummary,
   createHolding,
   updateHolding,
   deleteHolding,
   searchTicker,
   importFromCsv,
+  importOperations,
 } from '../api/holdings.api';
 import type {
+  AccountPerformance,
   AddDividendDTO,
   Holding,
   HoldingIncome,
+  HoldingOperations,
   HoldingWithValue,
   IncomeHistory,
+  ImportOperationsDTO,
+  ImportOperationsResult,
   ImportResult,
   PortfolioSummary,
   TickerSearchResult,
@@ -34,6 +41,8 @@ export const holdingKeys = {
   lists: () => [...holdingKeys.all, 'list'] as const,
   detail: (id: string) => [...holdingKeys.all, 'detail', id] as const,
   income: (id: string) => [...holdingKeys.all, 'income', id] as const,
+  operations: (id: string) => [...holdingKeys.all, 'operations', id] as const,
+  performance: () => [...holdingKeys.all, 'performance'] as const,
   portfolio: () => ['portfolio'] as const,
   ticker: (query: string, type: string) => ['ticker', query, type] as const,
 };
@@ -143,6 +152,44 @@ export function useImportCsv(): UseMutationResult<
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ accountId, csvContent }) => importFromCsv(accountId, csvContent),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: holdingKeys.all });
+      void queryClient.invalidateQueries({ queryKey: holdingKeys.portfolio() });
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+      void queryClient.invalidateQueries({ queryKey: accountKeys.all });
+    },
+  });
+}
+
+/** What each account with imported movements has won or lost. */
+export function usePerformance(): UseQueryResult<AccountPerformance[]> {
+  return useQuery({
+    queryKey: holdingKeys.performance(),
+    queryFn: getPerformance,
+    staleTime: STALE_TIME,
+  });
+}
+
+export function useHoldingOperations(
+  holdingId: string,
+  enabled: boolean,
+): UseQueryResult<HoldingOperations> {
+  return useQuery({
+    queryKey: holdingKeys.operations(holdingId),
+    queryFn: () => getHoldingOperations(holdingId),
+    enabled,
+    staleTime: STALE_TIME,
+  });
+}
+
+export function useImportOperations(): UseMutationResult<
+  ImportOperationsResult,
+  Error,
+  ImportOperationsDTO
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: importOperations,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: holdingKeys.all });
       void queryClient.invalidateQueries({ queryKey: holdingKeys.portfolio() });

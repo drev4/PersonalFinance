@@ -15,6 +15,9 @@ const MESSAGES: Record<string, string> = {
   CATEGORY_HAS_TRANSACTIONS: 'No se puede eliminar: tiene transacciones asociadas.',
   TRANSACTION_NOT_FOUND: 'No se ha encontrado la transacción.',
   SAME_ACCOUNT_TRANSFER: 'Las cuentas de origen y destino no pueden ser la misma.',
+  CURRENCY_MISMATCH: 'El archivo y la cuenta están en monedas distintas.',
+  IMPORTED_HOLDING:
+    'Esta inversión viene de un archivo y no se puede cambiar de cuenta. Elimínala e importa el archivo en la otra.',
   INVALID_IMAGE: 'El archivo no es una imagen válida.',
   RATES_UNAVAILABLE: 'Los tipos de cambio no están disponibles en este momento.',
   RATE_LIMIT_EXCEEDED: 'Demasiados intentos. Espera unos minutos y vuelve a probar.',

@@ -16,6 +16,11 @@ export interface Portfolio {
   unpriced: number;
 }
 
+/** Imported holdings may have an ISIN for a symbol, which says nothing to people. */
+export function getHoldingName(holding: HoldingWithValue): string {
+  return holding.name ?? holding.symbol;
+}
+
 export function hasPrice(holding: HoldingWithValue): boolean {
   return Boolean(holding.currentPrice);
 }
@@ -59,6 +64,11 @@ export function getPortfolio(holdings: HoldingWithValue[], toBase: ToBase): Port
 /** "11,7 %", without sign: the words around it say whether it is a gain. */
 export function formatPercent(value: number, decimals = 1): string {
   return `${Math.abs(value).toLocaleString('es-ES', { maximumFractionDigits: decimals })} %`;
+}
+
+/** "+8,2 %" or "−3 %" */
+export function formatSignedPercent(value: number): string {
+  return `${value < 0 ? '−' : '+'}${formatPercent(value)}`;
 }
 
 /** "640 €"; small amounts keep their cents. */

@@ -8,6 +8,7 @@ import { DataSourcesCard } from '../../components/holdings/DataSourcesCard';
 import { HoldingDetailDialog } from '../../components/holdings/HoldingDetailDialog';
 import HoldingFormDialog from '../../components/holdings/HoldingFormDialog';
 import { IncomeDialog } from '../../components/holdings/IncomeDialog';
+import { PerformanceCard } from '../../components/holdings/PerformanceCard';
 import PriceAlertDialog from '../../components/holdings/PriceAlertDialog';
 import { PlanPage } from '../../components/plan/PlanPage';
 import { Chip } from '../../components/ui/chip';
@@ -22,6 +23,7 @@ import {
   describeGain,
   formatGain,
   formatPercent,
+  getHoldingName,
   getPortfolio,
   hasPrice,
   type Portfolio,
@@ -156,7 +158,7 @@ export default function HoldingsPage(): React.ReactElement {
                 <ListRow
                   key={holding._id}
                   icon={ASSET_TYPES[holding.assetType].icon}
-                  name={holding.symbol}
+                  name={getHoldingName(holding)}
                   meta={`${ASSET_TYPES[holding.assetType].label} · ${quantity}${
                     isPriced ? ` a ${formatMoney(holding.currentPrice ?? 0, holding.currency)}` : ''
                   }`}
@@ -211,6 +213,7 @@ export default function HoldingsPage(): React.ReactElement {
               </p>
             </SectionCard>
           )}
+          <PerformanceCard />
           <DataSourcesCard />
         </div>
       </div>

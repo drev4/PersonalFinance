@@ -9,6 +9,9 @@ export interface IHolding extends Document {
   accountId: mongoose.Types.ObjectId;
   assetType: AssetType;
   symbol: string;
+  /** Only in those that come from a broker statement, where it identifies them */
+  isin?: string | undefined;
+  name?: string | undefined;
   exchange?: string | undefined;
   quantity: string;
   averageBuyPrice: number;
@@ -44,6 +47,13 @@ const HoldingSchema = new Schema<IHolding>(
       required: true,
       trim: true,
       uppercase: true,
+    },
+    isin: {
+      type: String,
+    },
+    name: {
+      type: String,
+      trim: true,
     },
     exchange: {
       type: String,
@@ -92,7 +102,10 @@ const HoldingSchema = new Schema<IHolding>(
 // Compound index for user + symbol lookups
 HoldingSchema.index({ userId: 1, symbol: 1 });
 
-export const HoldingModel: Model<IHolding> = mongoose.model<IHolding>(
-  'Holding',
-  HoldingSchema,
+// Two imports at once cannot create the same position twice
+HoldingSchema.index(
+  { accountId: 1, isin: 1 },
+  { unique: true, partialFilterExpression: { isin: { $exists: true } } },
 );
+
+export const HoldingModel: Model<IHolding> = mongoose.model<IHolding>('Holding', HoldingSchema);

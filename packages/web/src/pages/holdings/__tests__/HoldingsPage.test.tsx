@@ -41,6 +41,16 @@ beforeEach(() => {
     json('/holdings/portfolio/summary', { totalDividendsYtd: 3240 }),
     json('/holdings/portfolio-summary', { totalDividendsYtd: 3240 }),
     json('/holdings/h1/income', { records: [], totalYtd: 0 }),
+    json('/holdings/performance', [
+      {
+        accountId: 'a1',
+        currency: 'EUR',
+        since: '2024-01-10T15:30:00.000Z',
+        gain: 20500,
+        annualReturn: 8.25,
+        unpriced: 0,
+      },
+    ]),
     json('/accounts', [{ _id: 'a1', name: 'Degiro', type: 'investment', currency: 'EUR' }]),
     json('/integrations', []),
   );
@@ -54,6 +64,14 @@ it('does not count as a loss a holding without price', async () => {
   expect(row).toHaveTextContent('Sin precio');
   expect(row).not.toHaveTextContent('Pierdes');
   expect(screen.getByText(/Sin contar 1 sin precio/)).toHaveTextContent(/Ganas 105\s€ \(10\s%\)/);
+});
+
+it('says what the imported accounts have won', async () => {
+  const { Wrapper } = createWrapper(['/holdings']);
+  render(<HoldingsPage />, { wrapper: Wrapper });
+
+  const item = (await screen.findByText(/desde el 10 de enero de 2024/)).closest('li');
+  expect(item).toHaveTextContent(/Degiro\+8,3\s% al añoGanas 205\s€/);
 });
 
 it('edits a holding with a decimal comma', async () => {
