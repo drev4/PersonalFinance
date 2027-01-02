@@ -130,11 +130,7 @@ export async function readSantanderFile(file: File): Promise<Statement> {
   return parseSantanderRows(rows);
 }
 
-export function toTransactions(
-  statement: Statement,
-  accountId: string,
-  skipsBalance: boolean,
-): ImportedTransactionDTO[] {
+export function toTransactions(statement: Statement, accountId: string): ImportedTransactionDTO[] {
   return statement.movements.map(({ date, description, amount, key }) => ({
     accountId,
     type: amount < 0 ? 'expense' : 'income',
@@ -145,6 +141,6 @@ export function toTransactions(
     source: 'csv_import',
     // With the account, so a file imported into the wrong one can go to the right one
     externalId: `santander|${accountId}|${key}`,
-    ...(skipsBalance && { skipsBalance }),
+    skipsBalance: true,
   }));
 }

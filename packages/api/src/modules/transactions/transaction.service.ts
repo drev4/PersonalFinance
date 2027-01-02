@@ -3,6 +3,7 @@ import {
   countOwned,
   findById as findAccountById,
   incrementBalance,
+  updateBalance,
 } from '../accounts/account.repository.js';
 import { invalidateNetWorthCache } from '../dashboard/dashboard.service.js';
 import { CategoryRuleModel, type ICategoryRule } from './categoryRule.model.js';
@@ -312,9 +313,11 @@ export async function deleteTransaction(userId: string, transactionId: string): 
   void invalidateNetWorthCache(userId);
 }
 
+/** `finalBalance` is what the account is left with, for movements that all belong to it. */
 export async function bulkCreate(
   userId: string,
   transactions: CreateTransactionDTO[],
+  finalBalance?: number,
 ): Promise<{ created: number; duplicates: number }> {
   if (transactions.length === 0) {
     return { created: 0, duplicates: 0 };
@@ -359,7 +362,8 @@ export async function bulkCreate(
 
   const duplicates = transactions.length - toInsert.length;
 
-  if (toInsert.length === 0) {
+  // With a final balance, importing again still corrects the one of the account
+  if (toInsert.length === 0 && finalBalance === undefined) {
     return { created: 0, duplicates };
   }
 
@@ -380,6 +384,9 @@ export async function bulkCreate(
     );
     for (const [accountId, delta] of deltas) {
       await applyBalanceDelta(accountId, userId, delta, session);
+    }
+    if (finalBalance !== undefined) {
+      await updateBalance(accountIds[0]!, userId, finalBalance, session);
     }
   });
 

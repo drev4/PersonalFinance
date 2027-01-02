@@ -4,7 +4,7 @@ import { parseSantanderRows, readSantanderFile, toTransactions } from '../santan
 
 const HEADER = STATEMENT_ROWS[4]!;
 const ids = (rows: string[][]): string[] =>
-  toTransactions(parseSantanderRows(rows), 'acc', false).map((t) => t.externalId);
+  toTransactions(parseSantanderRows(rows), 'acc').map((t) => t.externalId);
 
 describe('Santander statement', () => {
   it('reads the movements of the Excel file', async () => {
@@ -37,7 +37,7 @@ describe('Santander statement', () => {
   });
 
   it('makes positive amounts with a type', () => {
-    const [income, expense] = toTransactions(parseSantanderRows(STATEMENT_ROWS), 'acc', true);
+    const [income, expense] = toTransactions(parseSantanderRows(STATEMENT_ROWS), 'acc');
     expect(income).toMatchObject({ type: 'income', amount: 150000, skipsBalance: true });
     expect(expense).toMatchObject({ type: 'expense', amount: 1000, source: 'csv_import' });
   });
