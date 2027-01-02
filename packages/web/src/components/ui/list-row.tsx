@@ -9,7 +9,11 @@ interface ListRowProps {
   meta?: React.ReactNode;
   /** Amount, or the verb of the row's action when `tone` is "action". */
   value?: string;
+  /** Under the amount, such as the date it is due; small screens say it in `meta` */
+  side?: string;
   tone?: 'default' | 'income' | 'action';
+  /** For what is already done */
+  muted?: boolean;
   to?: string;
   onClick?: () => void;
   /** Highlights the row whose detail is open */
@@ -22,7 +26,9 @@ export function ListRow({
   name,
   meta,
   value,
+  side,
   tone = 'default',
+  muted = false,
   to,
   onClick,
   selected = false,
@@ -36,6 +42,7 @@ export function ListRow({
         <span
           className={cn(
             'line-clamp-2 text-[15px] font-semibold leading-[1.3] [overflow-wrap:anywhere]',
+            muted && 'font-medium text-ink-2',
             (to || onClick) && 'group-hover:underline',
           )}
         >
@@ -46,11 +53,13 @@ export function ListRow({
       {value && (
         <span
           className={cn(
-            'shrink-0 whitespace-nowrap text-[15px] font-semibold tabular-nums',
+            'flex shrink-0 flex-col items-end gap-[3px] whitespace-nowrap text-[15px] font-semibold tabular-nums',
             tone !== 'default' && 'text-accent',
+            muted && 'font-medium text-ink-2',
           )}
         >
           {value}
+          {side && <span className="text-[13px] font-normal text-ink-2 max-sm:hidden">{side}</span>}
         </span>
       )}
     </>

@@ -1,11 +1,5 @@
 import { apiClient } from '../lib/api';
-import type {
-  Budget,
-  BudgetProgress,
-  BudgetAlert,
-  CreateBudgetDTO,
-  UpdateBudgetDTO,
-} from '../types/api';
+import type { Budget, BudgetProgress, CreateBudgetDTO, UpdateBudgetDTO } from '../types/api';
 
 export async function getBudgets(): Promise<Budget[]> {
   const response = await apiClient.get<{ data: Budget[] }>('/budgets');
@@ -39,10 +33,5 @@ export async function getBudgetProgress(
   const response = await apiClient.get<{ data: BudgetProgress }>(`/budgets/${id}/progress`, {
     params,
   });
-  return response.data.data;
-}
-
-export async function getBudgetAlerts(): Promise<BudgetAlert[]> {
-  const response = await apiClient.get<{ data: BudgetAlert[] }>('/budgets/alerts');
   return response.data.data;
 }

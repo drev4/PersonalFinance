@@ -4,10 +4,11 @@ import { useEffect } from 'react';
 import type React from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { z } from 'zod';
-import { useCreateBudget, useUpdateBudget } from '../../hooks/useBudgets';
+import { useCreateBudget, useDeleteBudget, useUpdateBudget } from '../../hooks/useBudgets';
 import { useCategories } from '../../hooks/useCategories';
 import { formatCurrency } from '../../lib/formatters';
 import type { Budget } from '../../types/api';
+import { DeleteAction } from '../plan/DeleteAction';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../ui/dialog';
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '../ui/form';
@@ -33,6 +34,8 @@ type BudgetFormValues = z.infer<typeof budgetFormSchema>;
 
 interface BudgetFormDialogProps {
   budget?: Budget;
+  /** Opens with an empty row for a new category */
+  addCategory?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -43,12 +46,14 @@ function todayISO(): string {
 
 export function BudgetFormDialog({
   budget,
+  addCategory = false,
   open,
   onOpenChange,
 }: BudgetFormDialogProps): React.ReactElement {
   const isEditing = Boolean(budget);
   const createBudget = useCreateBudget();
   const updateBudget = useUpdateBudget();
+  const deleteBudget = useDeleteBudget();
   const { data: categories = [] } = useCategories();
 
   const expenseCategories = categories.filter((c) => c.type === 'expense' && c.isActive);
@@ -80,13 +85,16 @@ export function BudgetFormDialog({
         period: budget?.period ?? 'monthly',
         startDate: budget?.startDate ? budget.startDate.slice(0, 10) : todayISO(),
         rollover: budget?.rollover ?? false,
-        items: budget?.items.map((item) => ({
-          categoryId: item.categoryId,
-          amount: item.amount / 100,
-        })) ?? [{ categoryId: '', amount: 0 }],
+        items: [
+          ...(budget?.items ?? []).map((item) => ({
+            categoryId: item.categoryId,
+            amount: item.amount / 100,
+          })),
+          ...(addCategory || !budget ? [{ categoryId: '', amount: 0 }] : []),
+        ],
       });
     }
-  }, [open, budget, form]);
+  }, [open, budget, addCategory, form]);
 
   const watchedItems = form.watch('items');
   const totalBudgeted = watchedItems.reduce((sum, item) => sum + (item.amount || 0), 0);
@@ -187,7 +195,7 @@ export function BudgetFormDialog({
                       className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                     />
                     <FormLabel htmlFor="rollover" className="cursor-pointer font-normal">
-                      Rollover — trasladar el saldo no gastado al siguiente periodo
+                      Pasar lo que sobre al siguiente periodo
                     </FormLabel>
                   </div>
                   <FormMessage />
@@ -296,6 +304,16 @@ export function BudgetFormDialog({
             </div>
 
             <DialogFooter>
+              {budget && (
+                <DeleteAction
+                  what={`«${budget.name}»`}
+                  description="Tus movimientos no cambian."
+                  isPending={deleteBudget.isPending}
+                  onDelete={() =>
+                    deleteBudget.mutate(budget._id, { onSuccess: () => onOpenChange(false) })
+                  }
+                />
+              )}
               <Button
                 type="button"
                 variant="outline"

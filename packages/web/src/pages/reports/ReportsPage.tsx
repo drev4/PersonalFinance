@@ -3,11 +3,11 @@ import { es } from 'date-fns/locale';
 import { CalendarRange, Download, FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
 import type React from 'react';
-import { Link } from 'react-router-dom';
 import { ReportDialog } from '../../components/reports/ReportDialog';
 import { Button } from '../../components/ui/button';
 import { Chip } from '../../components/ui/chip';
 import { ListRow } from '../../components/ui/list-row';
+import { ProgressRow } from '../../components/ui/progress-row';
 import { SectionCard } from '../../components/ui/section-card';
 import { Skeleton } from '../../components/ui/skeleton';
 import { TopBar } from '../../components/ui/TopBar';
@@ -44,24 +44,14 @@ interface CategoryBarProps {
 function CategoryBar({ item, max, period, currency }: CategoryBarProps): React.ReactElement {
   const filter = item.categoryId ? `categoria=${item.categoryId}` : 'sinCategoria=1';
   return (
-    <Link
+    <ProgressRow
       to={`/transactions?${filter}&desde=${period.from}&hasta=${period.to}`}
-      className="group block rounded-[10px] py-3 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-accent"
-    >
-      <span className="flex justify-between gap-4 text-[15px] font-semibold">
-        <span className="min-w-0 [overflow-wrap:anywhere] group-hover:underline">{item.name}</span>
-        <span className={cn('whitespace-nowrap tabular-nums', item.isHigher && 'text-warn')}>
-          {formatMoney(item.total, currency)}
-        </span>
-      </span>
-      <span className="my-2 block h-2.5 overflow-hidden rounded-pill bg-sunken" aria-hidden="true">
-        <span
-          className={cn('block h-full rounded-pill', item.isHigher ? 'bg-warn' : 'bg-accent')}
-          style={{ width: `${(item.total / max) * 100}%` }}
-        />
-      </span>
-      {item.detail && <span className="block text-[13px] text-ink-2">{item.detail}</span>}
-    </Link>
+      name={item.name}
+      value={formatMoney(item.total, currency)}
+      percent={(item.total / max) * 100}
+      meta={item.detail}
+      tone={item.isHigher ? 'warn' : 'accent'}
+    />
   );
 }
 

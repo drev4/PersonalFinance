@@ -6,7 +6,6 @@ describe('findLocation', () => {
     ['/dashboard', 'Inicio', 'Inicio'],
     ['/transactions', 'Movimientos', 'Lista'],
     ['/transactions/recurring', 'Plan', 'Pagos fijos'],
-    ['/transactions/calendar', 'Plan', 'Pagos fijos'],
     ['/simulators/mortgage', 'Plan', 'Simular'],
     ['/accounts/123', 'Patrimonio', 'Cuentas'],
   ])('places %s in %s / %s', (path, section, tab) => {

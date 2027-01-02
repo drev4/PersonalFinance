@@ -1,263 +1,226 @@
-import { TrendingDown, ChevronDown, ChevronUp, ArrowUpDown, Plus } from 'lucide-react';
+import { format, max } from 'date-fns';
+import { es } from 'date-fns/locale';
+import { CheckCircle2, TrendingDown } from 'lucide-react';
 import { useState } from 'react';
 import type React from 'react';
-import { DebtCard } from '../../components/debts/DebtCard';
 import { DebtFormDialog } from '../../components/debts/DebtFormDialog';
+import { DebtPaymentDialog } from '../../components/debts/DebtPaymentDialog';
+import { ExtraPaymentPanel } from '../../components/debts/ExtraPaymentPanel';
+import { PlanPage } from '../../components/plan/PlanPage';
+import { ScheduleDialog } from '../../components/simulators/ScheduleDialog';
 import { Button } from '../../components/ui/button';
 import { EmptyState } from '../../components/ui/empty-state';
-import { Skeleton } from '../../components/ui/skeleton';
-import { TopBar } from '../../components/ui/TopBar';
+import { ListRow } from '../../components/ui/list-row';
+import { ProgressRow } from '../../components/ui/progress-row';
+import { SectionCard } from '../../components/ui/section-card';
+import { useAccounts } from '../../hooks/useAccounts';
 import { useDebts } from '../../hooks/useDebts';
-import { formatCurrency } from '../../lib/formatters';
+import { toLocalDay } from '../../lib/days';
+import { getPayoff, sortByInterest, type Payoff } from '../../lib/debts';
+import { formatMoney } from '../../lib/formatters';
+import { useAuthStore } from '../../stores/authStore';
 import type { Debt } from '../../types/api';
 
-type Strategy = 'none' | 'avalanche' | 'snowball';
-
-const STRATEGY_LABELS: Record<Strategy, string> = {
-  none: 'Sin ordenar',
-  avalanche: 'Avalanche (mayor interés primero)',
-  snowball: 'Snowball (menor saldo primero)',
-};
-
-function sortDebts(debts: Debt[], strategy: Strategy): Debt[] {
-  if (strategy === 'avalanche') {
-    return [...debts].sort((a, b) => b.interestRate - a.interestRate);
-  }
-  if (strategy === 'snowball') {
-    return [...debts].sort((a, b) => a.currentBalance - b.currentBalance);
-  }
-  return debts;
+interface DebtSectionProps {
+  debt: Debt;
+  payoff: Payoff | null;
+  onSchedule: () => void;
+  onPay: () => void;
+  onEdit: () => void;
 }
 
-function DebtsSkeleton(): React.ReactElement {
+function DebtSection({
+  debt,
+  payoff,
+  onSchedule,
+  onPay,
+  onEdit,
+}: DebtSectionProps): React.ReactElement {
+  const money = (cents: number): string => formatMoney(cents, debt.currency, { decimals: 'auto' });
+  const paid = Math.max(0, debt.originalAmount - debt.currentBalance);
+  const percent = (paid / debt.originalAmount) * 100;
+  const facts = [
+    { label: 'Cuota', value: `${money(debt.minimumPayment)} al mes` },
+    {
+      label: 'Interés',
+      value:
+        debt.interestRate > 0
+          ? `${debt.interestRate.toLocaleString('es-ES')} % anual`
+          : 'Sin intereses',
+    },
+    {
+      label: 'Próximo pago',
+      value: debt.nextPaymentDate
+        ? format(toLocalDay(debt.nextPaymentDate), "d 'de' MMMM", { locale: es })
+        : 'Sin fecha',
+    },
+  ];
+
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {Array.from({ length: 3 }).map((_, i) => (
-        <div key={i} className="rounded-xl border border-gray-200 bg-surface p-5 space-y-3">
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-10 w-10 rounded-full" />
-            <div className="space-y-1.5">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-3 w-24" />
-            </div>
+    <SectionCard
+      title={debt.name}
+      action={payoff ? { label: 'Ver cuotas', onClick: onSchedule } : undefined}
+    >
+      <ProgressRow
+        name={`${money(paid)} pagados`}
+        value={`Faltan ${money(debt.currentBalance)}`}
+        percent={percent}
+        meta={`${Math.floor(percent)} % de ${money(debt.originalAmount)}`}
+      />
+      <dl className="my-3 grid grid-cols-2 gap-4 text-[15px] sm:grid-cols-3">
+        {facts.map(({ label, value }) => (
+          <div key={label}>
+            <dt className="text-[13px] text-ink-2">{label}</dt>
+            <dd className="font-semibold">{value}</dd>
           </div>
-          <Skeleton className="h-2.5 w-full" />
-          <div className="grid grid-cols-2 gap-3">
-            <Skeleton className="h-14 rounded-lg" />
-            <Skeleton className="h-14 rounded-lg" />
-          </div>
-          <Skeleton className="h-9 w-full" />
-        </div>
-      ))}
-    </div>
+        ))}
+      </dl>
+      {!payoff && (
+        <p className="mb-3 rounded-[14px] bg-warn-soft px-4 py-3 text-[15px]">
+          {debt.minimumPayment > 0
+            ? 'La cuota no cubre los intereses: la deuda crece cada mes.'
+            : 'Pon una cuota para saber cuándo terminas.'}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-2">
+        <Button variant="outline" onClick={onPay} aria-label={`Registrar pago de ${debt.name}`}>
+          Registrar pago
+        </Button>
+        <Button variant="quiet" onClick={onEdit} aria-label={`Editar ${debt.name}`}>
+          Editar
+        </Button>
+      </div>
+    </SectionCard>
   );
 }
 
-function SummaryBar({ debts }: { debts: Debt[] }): React.ReactElement {
-  const totalBalance = debts.reduce((s, d) => s + d.currentBalance, 0);
-  const totalOriginal = debts.reduce((s, d) => s + d.originalAmount, 0);
-  const totalPaid = totalOriginal - totalBalance;
-  const pct = totalOriginal > 0 ? Math.min(100, (totalPaid / totalOriginal) * 100) : 0;
-
-  const weightedRate =
-    debts.length > 0
-      ? debts.reduce((s, d) => s + d.interestRate * d.currentBalance, 0) /
-        debts.reduce((s, d) => s + d.currentBalance, 0)
-      : 0;
-
-  return (
-    <div className="rounded-xl border border-red-100 bg-red-50 p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-red-500">Deuda total</p>
-          <p className="text-2xl font-bold text-red-700">{formatCurrency(totalBalance, 'EUR')}</p>
-        </div>
-        <div className="flex gap-6 text-center">
-          <div>
-            <p className="text-xs text-red-400">Ya pagado</p>
-            <p className="text-sm font-semibold text-red-700">{formatCurrency(totalPaid, 'EUR')}</p>
-          </div>
-          <div>
-            <p className="text-xs text-red-400">Tasa media</p>
-            <p className="text-sm font-semibold text-red-700">{weightedRate.toFixed(2)}%</p>
-          </div>
-          <div>
-            <p className="text-xs text-red-400">Deudas activas</p>
-            <p className="text-sm font-semibold text-red-700">{debts.length}</p>
-          </div>
-        </div>
-      </div>
-      <div>
-        <div className="mb-1 flex justify-between text-xs text-red-400">
-          <span>Progreso total</span>
-          <span>{pct.toFixed(1)}% pagado</span>
-        </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-red-200">
-          <div
-            className="h-full rounded-full bg-red-500 transition-all duration-500"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
+type OpenDialog = { type: 'create' } | { type: 'edit' | 'pay' | 'schedule'; debt: Debt } | null;
 
 export default function DebtsPage(): React.ReactElement {
-  const [formOpen, setFormOpen] = useState(false);
-  const [paidExpanded, setPaidExpanded] = useState(false);
-  const [strategy, setStrategy] = useState<Strategy>('none');
-  const [strategyMenuOpen, setStrategyMenuOpen] = useState(false);
+  const currency = useAuthStore((s) => s.user?.baseCurrency) ?? 'EUR';
+  const debts = useDebts();
+  const accounts = useAccounts();
+  const [dialog, setDialog] = useState<OpenDialog>(null);
 
-  const { data: debts, isLoading } = useDebts();
+  const now = new Date();
+  const all = debts.data ?? [];
+  const active = sortByInterest(all.filter((d) => d.isActive && !d.isPaidOff));
+  const settled = all.filter((d) => d.isPaidOff);
+  // A card can be registered as an account, as a debt or as both: count it once
+  const cards = active.some((d) => d.type === 'credit_card')
+    ? []
+    : (accounts.data ?? []).filter(
+        (a) =>
+          a.type === 'credit_card' &&
+          a.isActive &&
+          a.currentBalance > 0 &&
+          !active.some((d) => d.linkedAccountId === a._id),
+      );
 
-  const activeDebts = debts?.filter((d) => !d.isPaidOff && d.isActive) ?? [];
-  const paidDebts = debts?.filter((d) => d.isPaidOff) ?? [];
-  const hasAny = (debts?.length ?? 0) > 0;
+  const payoffs = new Map(active.map((d) => [d._id, getPayoff(d, now)]));
+  const ends = [...payoffs.values()].flatMap((p) => (p ? [p.end] : []));
+  const owed = [
+    ...active.map((d) => ({ currency: d.currency, amount: d.currentBalance })),
+    ...cards.map((a) => ({ currency: a.currency, amount: a.currentBalance })),
+  ];
+  const total = owed.filter((o) => o.currency === currency).reduce((sum, o) => sum + o.amount, 0);
+  const isMixed = owed.some((o) => o.currency !== currency);
+  const canEnd = ends.length > 0 && ends.length === active.length;
 
-  const sortedActive = sortDebts(activeDebts, strategy);
+  const summary = [
+    isMixed ? `por pagar en ${currency}, sin contar otras monedas.` : 'por pagar.',
+    canEnd && `Terminas en ${format(max(ends), "MMMM 'de' yyyy", { locale: es })}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const close = (): void => setDialog(null);
+  const schedule = dialog?.type === 'schedule' ? payoffs.get(dialog.debt._id) : undefined;
 
   return (
-    <div className="animate-fade-in">
-      <TopBar
-        action={
-          <Button variant="outline" onClick={() => setFormOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Nueva deuda
-          </Button>
-        }
-      />
-      <div className="space-y-6 px-4 pb-10 lg:px-11">
-        {isLoading ? (
-          <DebtsSkeleton />
-        ) : !hasAny ? (
+    <PlanPage
+      action={{ label: 'Nueva deuda', onClick: () => setDialog({ type: 'create' }) }}
+      headline={
+        owed.length > 0
+          ? { value: formatMoney(total, currency, { decimals: 'auto' }), text: summary }
+          : undefined
+      }
+      isLoading={debts.isPending || accounts.isPending}
+      isError={debts.isError || accounts.isError}
+      onRetry={() => {
+        if (debts.isError) void debts.refetch();
+        if (accounts.isError) void accounts.refetch();
+      }}
+    >
+      <div className="grid items-start gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        {owed.length === 0 && (
           <EmptyState
+            className="lg:col-span-2"
             icon={<TrendingDown className="h-8 w-8" aria-hidden="true" />}
-            title="Sin deudas registradas"
-            description="Añade tus deudas para hacer un seguimiento y planificar su liquidación."
-            action={{
-              label: '+ Nueva deuda',
-              onClick: () => setFormOpen(true),
-            }}
+            title={settled.length > 0 ? 'No debes nada' : 'No tienes deudas apuntadas'}
+            description="Apunta un préstamo o una hipoteca y verás cuándo terminas de pagarlo."
+            action={{ label: 'Nueva deuda', onClick: () => setDialog({ type: 'create' }) }}
           />
-        ) : (
-          <>
-            {/* Summary */}
-            {activeDebts.length > 0 && <SummaryBar debts={activeDebts} />}
-
-            {/* Active debts */}
-            {activeDebts.length > 0 && (
-              <section>
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-gray-800">
-                    Deudas activas
-                    <span className="ml-2 text-sm font-normal text-gray-400">
-                      ({activeDebts.length})
-                    </span>
-                  </h2>
-
-                  {/* Strategy picker */}
-                  <div className="relative">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-2 text-xs"
-                      onClick={() => setStrategyMenuOpen((v) => !v)}
-                      aria-expanded={strategyMenuOpen}
-                    >
-                      <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-                      {STRATEGY_LABELS[strategy]}
-                    </Button>
-                    {strategyMenuOpen && (
-                      <>
-                        <div
-                          className="fixed inset-0 z-10"
-                          onClick={() => setStrategyMenuOpen(false)}
-                          aria-hidden="true"
-                        />
-                        <div className="absolute right-0 z-20 mt-1 w-64 rounded-lg border border-gray-200 bg-surface py-1 shadow-lg">
-                          {(Object.entries(STRATEGY_LABELS) as [Strategy, string][]).map(
-                            ([key, label]) => (
-                              <button
-                                key={key}
-                                className="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50"
-                                onClick={() => {
-                                  setStrategy(key);
-                                  setStrategyMenuOpen(false);
-                                }}
-                              >
-                                <span className="font-medium">{label.split(' (')[0]}</span>
-                                {label.includes('(') && (
-                                  <span className="block text-xs text-gray-400">
-                                    {label.match(/\((.+)\)/)?.[1]}
-                                  </span>
-                                )}
-                              </button>
-                            ),
-                          )}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {strategy !== 'none' && (
-                  <p className="mb-4 text-xs text-gray-500">
-                    {strategy === 'avalanche'
-                      ? 'Estrategia Avalanche: paga primero la deuda con mayor tasa de interés para ahorrar más en total.'
-                      : 'Estrategia Snowball: paga primero la deuda más pequeña para ganar motivación con victorias rápidas.'}
-                  </p>
-                )}
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {sortedActive.map((debt) => (
-                    <DebtCard key={debt._id} debt={debt} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {activeDebts.length === 0 && (
-              <EmptyState
-                icon={<TrendingDown className="h-7 w-7" aria-hidden="true" />}
-                title="¡Sin deudas activas!"
-                description="Has liquidado todas tus deudas. Crea una nueva si tienes alguna pendiente."
-                action={{ label: '+ Nueva deuda', onClick: () => setFormOpen(true) }}
-              />
-            )}
-
-            {/* Paid off — colapsable */}
-            {paidDebts.length > 0 && (
-              <section>
-                <button
-                  className="flex w-full items-center justify-between rounded-lg bg-green-50 px-4 py-3 text-left transition-colors hover:bg-green-100"
-                  onClick={() => setPaidExpanded((v) => !v)}
-                  aria-expanded={paidExpanded}
-                >
-                  <span className="text-sm font-semibold text-green-800">
-                    Deudas liquidadas ({paidDebts.length})
-                  </span>
-                  {paidExpanded ? (
-                    <ChevronUp className="h-4 w-4 text-green-600" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4 text-green-600" aria-hidden="true" />
-                  )}
-                </button>
-
-                {paidExpanded && (
-                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {paidDebts.map((debt) => (
-                      <DebtCard key={debt._id} debt={debt} />
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-          </>
         )}
-
-        <DebtFormDialog open={formOpen} onOpenChange={setFormOpen} />
+        {/* Small screens: debts, what if, cards and the paid ones, in one column */}
+        {owed.length > 0 && (
+          <div className="grid min-w-0 gap-5 max-lg:contents">
+            {active.map((debt) => (
+              <DebtSection
+                key={debt._id}
+                debt={debt}
+                payoff={payoffs.get(debt._id) ?? null}
+                onSchedule={() => setDialog({ type: 'schedule', debt })}
+                onPay={() => setDialog({ type: 'pay', debt })}
+                onEdit={() => setDialog({ type: 'edit', debt })}
+              />
+            ))}
+            {cards.map((card) => (
+              <SectionCard
+                key={card._id}
+                className="max-lg:order-1"
+                title={card.name}
+                action={{ label: 'Ver movimientos', to: `/transactions?accountId=${card._id}` }}
+              >
+                <p className="font-display text-2xl font-bold tabular-nums">
+                  {formatMoney(card.currentBalance, card.currency)}
+                </p>
+                <p className="text-[15px] text-ink-2">Lo que debes ahora en la tarjeta</p>
+              </SectionCard>
+            ))}
+          </div>
+        )}
+        <div className="grid min-w-0 gap-5 max-lg:contents">
+          <ExtraPaymentPanel debts={active} />
+          {settled.length > 0 && (
+            <SectionCard title="Ya pagadas" className="max-lg:order-2">
+              {settled.map((debt) => (
+                <ListRow
+                  key={debt._id}
+                  icon={CheckCircle2}
+                  name={debt.name}
+                  value={formatMoney(debt.originalAmount, debt.currency, { decimals: 'auto' })}
+                  muted
+                  onClick={() => setDialog({ type: 'edit', debt })}
+                />
+              ))}
+            </SectionCard>
+          )}
+        </div>
       </div>
-    </div>
+
+      <DebtFormDialog open={dialog?.type === 'create'} onOpenChange={(open) => !open && close()} />
+      {dialog?.type === 'edit' && (
+        <DebtFormDialog debt={dialog.debt} open onOpenChange={(open) => !open && close()} />
+      )}
+      {dialog?.type === 'pay' && <DebtPaymentDialog debt={dialog.debt} onClose={close} />}
+      {dialog?.type === 'schedule' && schedule && (
+        <ScheduleDialog
+          title={`Cuotas de ${dialog.debt.name}`}
+          schedule={schedule.rows}
+          currency={dialog.debt.currency}
+          onClose={close}
+        />
+      )}
+    </PlanPage>
   );
 }

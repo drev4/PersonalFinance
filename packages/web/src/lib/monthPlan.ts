@@ -1,8 +1,7 @@
-import { format } from 'date-fns';
+import { addDays, addMonths, addWeeks, addYears, format } from 'date-fns';
 import type { RecurringTransaction } from '../api/recurring.api';
 import type { CashflowMonth, Goal, Transaction } from '../types/api';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { toLocalDay } from './days';
 
 export interface PendingPayment {
   id: string;
@@ -43,24 +42,60 @@ function dayOf(iso: string): string {
   return iso.slice(0, 10);
 }
 
-/** Days of `month` (yyyy-MM) on which the template is still due. */
-function pendingDays({ recurring }: RecurringTransaction, month: string): string[] {
+/** Days of `month` (yyyy-MM) on which the template is still due, future months included. */
+export function paymentDays({ recurring }: RecurringTransaction, month: string): string[] {
   const end = recurring.endDate && dayOf(recurring.endDate);
-  const isDue = (day: string): boolean => day.startsWith(month) && (!end || day <= end);
   const next = dayOf(recurring.nextDate);
-
-  // Monthly and yearly payments happen once in a month at most
-  const stepDays = { daily: 1, weekly: 7, monthly: 0, yearly: 0 }[recurring.frequency];
-  if (stepDays === 0) return isDue(next) ? [next] : [];
+  const start = toLocalDay(next);
+  const interval = Math.max(1, recurring.interval);
+  // Always counted from the next date, so the 31st does not drift to the 28th
+  const add = { daily: addDays, weekly: addWeeks, monthly: addMonths, yearly: addYears }[
+    recurring.frequency
+  ];
 
   const days: string[] = [];
-  let time = Date.parse(next);
-  for (let day = next; day.slice(0, 7) <= month; ) {
-    if (isDue(day)) days.push(day);
-    time += stepDays * recurring.interval * DAY_MS;
-    day = new Date(time).toISOString().slice(0, 10);
+  for (let n = 0, day = next; day.slice(0, 7) <= month && (!end || day <= end); ) {
+    if (day.startsWith(month)) days.push(day);
+    n += 1;
+    day = format(add(start, n * interval), 'yyyy-MM-dd');
   }
   return days;
+}
+
+export interface PaidPayment {
+  transaction: Transaction;
+  template: RecurringTransaction;
+}
+
+/** The fixed payments of a month: what is still to be charged and what already was, by date. */
+export function getMonthPayments(
+  month: string,
+  recurring: RecurringTransaction[],
+  transactions: Transaction[],
+): { pending: PendingPayment[]; paid: PaidPayment[] } {
+  const templates = recurring.filter((t) => t.type === 'expense');
+  const pending = templates
+    .flatMap((template) =>
+      paymentDays(template, month).map((date) => ({
+        id: `${template._id}-${date}`,
+        template,
+        date,
+        amount: template.amount,
+      })),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  // Charged payments keep no link to their template, but copy its account, text and amount
+  const keyOf = (tx: Transaction): string => `${tx.accountId}|${tx.amount}|${tx.description}`;
+  const byKey = new Map(templates.map((t) => [keyOf(t), t]));
+  const paid = transactions
+    .flatMap((transaction) => {
+      const template = transaction.type === 'expense' ? byKey.get(keyOf(transaction)) : undefined;
+      return template ? [{ transaction, template }] : [];
+    })
+    .sort((a, b) => (a.transaction.date ?? '').localeCompare(b.transaction.date ?? ''));
+
+  return { pending, paid };
 }
 
 /** What has to be set aside each month to reach the goal on time. */
@@ -80,24 +115,11 @@ export function getMonthPlan(input: MonthPlanInput): MonthPlan {
   // The API only returns the months that have movements
   const actual = cashflow.find((m) => m.month === month) ?? { income: 0, expenses: 0 };
 
-  const pending: PendingPayment[] = [];
-  let pendingIncome = 0;
-  for (const template of recurring) {
-    for (const date of pendingDays(template, month)) {
-      if (template.type === 'income') pendingIncome += template.amount;
-      else if (template.type === 'expense') {
-        pending.push({ id: `${template._id}-${date}`, template, date, amount: template.amount });
-      }
-    }
-  }
-  pending.sort((a, b) => a.date.localeCompare(b.date));
-
-  // Charged payments keep no link to their template, but copy its account, text and amount
-  const keyOf = (tx: Transaction): string => `${tx.accountId}|${tx.amount}|${tx.description}`;
-  const templateKeys = new Set(recurring.filter((t) => t.type === 'expense').map(keyOf));
-  const paid = transactions
-    .filter((tx) => tx.type === 'expense' && templateKeys.has(keyOf(tx)))
-    .reduce((sum, tx) => sum + tx.amount, 0);
+  const { pending, paid: paidPayments } = getMonthPayments(month, recurring, transactions);
+  const paid = paidPayments.reduce((sum, p) => sum + p.transaction.amount, 0);
+  const pendingIncome = recurring
+    .filter((t) => t.type === 'income')
+    .reduce((sum, t) => sum + t.amount * paymentDays(t, month).length, 0);
 
   const income = actual.income + pendingIncome;
   const fixed = paid + pending.reduce((sum, p) => sum + p.amount, 0);

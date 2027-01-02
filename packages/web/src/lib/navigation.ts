@@ -32,7 +32,7 @@ export const SECTIONS: Section[] = [
       { to: '/budgets', label: 'Presupuesto' },
       { to: '/goals', label: 'Metas' },
       { to: '/debts', label: 'Deudas' },
-      { to: '/transactions/recurring', label: 'Pagos fijos', also: ['/transactions/calendar'] },
+      { to: '/transactions/recurring', label: 'Pagos fijos' },
       { to: '/simulators', label: 'Simular' },
     ],
   },

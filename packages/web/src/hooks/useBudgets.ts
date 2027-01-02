@@ -3,7 +3,6 @@ import type { UseQueryResult, UseMutationResult } from '@tanstack/react-query';
 import {
   getBudgets,
   getBudgetProgress,
-  getBudgetAlerts,
   createBudget,
   updateBudget,
   deleteBudget,
@@ -12,7 +11,6 @@ import type {
   Budget,
   BudgetItemProgress,
   BudgetProgress,
-  BudgetAlert,
   CreateBudgetDTO,
   UpdateBudgetDTO,
 } from '../types/api';
@@ -24,7 +22,6 @@ export const budgetKeys = {
   lists: () => [...budgetKeys.all, 'list'] as const,
   detail: (id: string) => [...budgetKeys.all, 'detail', id] as const,
   progress: (id: string) => [...budgetKeys.all, 'progress', id] as const,
-  alerts: () => [...budgetKeys.all, 'alerts'] as const,
 };
 
 export function useBudgets(): UseQueryResult<Budget[]> {
@@ -55,14 +52,6 @@ export function useMonthlyBudgetItems(): BudgetItemProgress[] {
       staleTime: STALE_TIME,
     })),
     combine: (results) => results.flatMap((result) => result.data?.items ?? []),
-  });
-}
-
-export function useBudgetAlerts(): UseQueryResult<BudgetAlert[]> {
-  return useQuery({
-    queryKey: budgetKeys.alerts(),
-    queryFn: getBudgetAlerts,
-    staleTime: STALE_TIME,
   });
 }
 

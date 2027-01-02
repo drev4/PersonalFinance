@@ -23,7 +23,7 @@ export function SectionTabs(): React.ReactElement | null {
     <nav
       ref={navRef}
       aria-label={section.label}
-      className="mt-2 flex gap-5 overflow-x-auto border-b border-line text-[13.5px] sm:gap-[26px] sm:text-[15px]"
+      className="mt-2 flex gap-4 overflow-x-auto border-b border-line text-[13.5px] sm:gap-[26px] sm:text-[15px]"
     >
       {section.tabs.map((tab) => {
         const isCurrent = tab === current;

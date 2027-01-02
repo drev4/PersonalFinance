@@ -15,13 +15,22 @@ interface TopBarProps {
   /** Page this one hangs from, when it is not a tab */
   back?: { to: string; label: string };
   action?: ReactNode;
+  /** When the page offers the action somewhere else on small screens */
+  hideActionOnMobile?: boolean;
   /** Stays next to the title at every size, such as the notification bell */
   extra?: ReactNode;
 }
 
 const ROUND_BUTTON = 'grid h-11 w-11 place-items-center rounded-full bg-surface text-ink';
 
-export function TopBar({ title, subtitle, back, action, extra }: TopBarProps): React.ReactElement {
+export function TopBar({
+  title,
+  subtitle,
+  back,
+  action,
+  hideActionOnMobile = false,
+  extra,
+}: TopBarProps): React.ReactElement {
   const openPalette = useUiStore((s) => s.openPalette);
   const { section } = findLocation(useLocation().pathname);
 
@@ -44,7 +53,12 @@ export function TopBar({ title, subtitle, back, action, extra }: TopBarProps): R
           {subtitle && <p className="text-[15px] text-ink-2">{subtitle}</p>}
         </div>
         {action && (
-          <div className="flex max-w-full flex-wrap items-center gap-2.5 max-sm:order-last max-sm:w-full">
+          <div
+            className={cn(
+              'flex max-w-full flex-wrap items-center gap-2.5',
+              hideActionOnMobile ? 'max-sm:hidden' : 'max-sm:order-last max-sm:w-full',
+            )}
+          >
             {action}
           </div>
         )}

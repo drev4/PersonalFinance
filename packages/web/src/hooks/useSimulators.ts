@@ -1,28 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
-import {
-  calculateMortgage,
-  calculateLoan,
-  calculateInvestment,
-  calculateEarlyRepayment,
-  calculateRetirement,
-  getSavedSimulations,
-  saveSimulation,
-  deleteSimulation,
-} from '../api/simulators.api';
-import type {
-  MortgageInputs,
-  MortgageResult,
-  LoanInputs,
-  LoanResult,
-  InvestmentInputs,
-  InvestmentResult,
-  EarlyRepaymentInputs,
-  EarlyRepaymentResult,
-  RetirementInputs,
-  RetirementResult,
-  SavedSimulation,
-} from '../types/api';
+import { deleteSimulation, getSavedSimulations, saveSimulation } from '../api/simulators.api';
+import type { SavedSimulation } from '../types/api';
 
 // ─── Query keys ───────────────────────────────────────────────────────────────
 
@@ -31,50 +10,6 @@ export const simulatorKeys = {
   saved: () => [...simulatorKeys.all, 'saved'] as const,
   savedByType: (type?: string) => [...simulatorKeys.saved(), type] as const,
 };
-
-// ─── Calculators — use mutations so they fire on demand ───────────────────────
-
-export function useCalculateMortgage(): UseMutationResult<MortgageResult, Error, MortgageInputs> {
-  return useMutation({
-    mutationFn: calculateMortgage,
-  });
-}
-
-export function useCalculateLoan(): UseMutationResult<LoanResult, Error, LoanInputs> {
-  return useMutation({
-    mutationFn: calculateLoan,
-  });
-}
-
-export function useCalculateInvestment(): UseMutationResult<
-  InvestmentResult,
-  Error,
-  InvestmentInputs
-> {
-  return useMutation({
-    mutationFn: calculateInvestment,
-  });
-}
-
-export function useCalculateEarlyRepayment(): UseMutationResult<
-  EarlyRepaymentResult,
-  Error,
-  EarlyRepaymentInputs
-> {
-  return useMutation({
-    mutationFn: calculateEarlyRepayment,
-  });
-}
-
-export function useCalculateRetirement(): UseMutationResult<
-  RetirementResult,
-  Error,
-  RetirementInputs
-> {
-  return useMutation({
-    mutationFn: calculateRetirement,
-  });
-}
 
 // ─── Saved simulations ────────────────────────────────────────────────────────
 

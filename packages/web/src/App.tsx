@@ -38,15 +38,9 @@ const SecurityPage = lazy(() => import('./pages/settings/SecurityPage'));
 const CategoryRulesPage = lazy(() => import('./pages/settings/CategoryRulesPage'));
 const CategoriesPage = lazy(() => import('./pages/settings/CategoriesPage'));
 const RecurringPage = lazy(() => import('./pages/transactions/RecurringPage'));
-const CalendarPage = lazy(() => import('./pages/transactions/CalendarPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const AppLayout = lazy(() => import('./components/layout/AppLayout'));
 const SimulatorsPage = lazy(() => import('./pages/simulators/SimulatorsPage'));
-const MortgagePage = lazy(() => import('./pages/simulators/MortgagePage'));
-const LoanPage = lazy(() => import('./pages/simulators/LoanPage'));
-const InvestmentPage = lazy(() => import('./pages/simulators/InvestmentPage'));
-const EarlyRepaymentPage = lazy(() => import('./pages/simulators/EarlyRepaymentPage'));
-const RetirementPage = lazy(() => import('./pages/simulators/RetirementPage'));
 const SavedSimulationsPage = lazy(() => import('./pages/simulators/SavedSimulationsPage'));
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
 const ReportsPage = lazy(() => import('./pages/reports/ReportsPage'));
@@ -116,7 +110,10 @@ const router = createBrowserRouter(
             <Route path="/accounts/:id" element={<AccountDetailPage />} />
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/transactions/recurring" element={<RecurringPage />} />
-            <Route path="/transactions/calendar" element={<CalendarPage />} />
+            <Route
+              path="/transactions/calendar"
+              element={<Navigate to="/transactions/recurring" replace />}
+            />
             <Route path="/budgets" element={<BudgetsPage />} />
             <Route path="/goals" element={<GoalsPage />} />
             <Route path="/holdings" element={<HoldingsPage />} />
@@ -127,12 +124,8 @@ const router = createBrowserRouter(
             <Route path="/settings/category-rules" element={<CategoryRulesPage />} />
             <Route path="/settings/categories" element={<CategoriesPage />} />
             <Route path="/simulators" element={<SimulatorsPage />} />
-            <Route path="/simulators/mortgage" element={<MortgagePage />} />
-            <Route path="/simulators/loan" element={<LoanPage />} />
-            <Route path="/simulators/investment" element={<InvestmentPage />} />
-            <Route path="/simulators/early-repayment" element={<EarlyRepaymentPage />} />
-            <Route path="/simulators/retirement" element={<RetirementPage />} />
             <Route path="/simulators/saved" element={<SavedSimulationsPage />} />
+            <Route path="/simulators/:slug" element={<SimulatorsPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/debts" element={<DebtsPage />} />

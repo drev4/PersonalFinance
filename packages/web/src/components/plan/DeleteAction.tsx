@@ -1,0 +1,42 @@
+import { useState } from 'react';
+import type React from 'react';
+import { DeleteConfirmDialog } from '../transactions/DeleteConfirmDialog';
+import { Button } from '../ui/button';
+
+interface DeleteActionProps {
+  /** "la meta «Viaje»" */
+  what: string;
+  description: string;
+  isPending: boolean;
+  onDelete: () => void;
+}
+
+/** "Eliminar" on the left of an edit form, with its confirmation. */
+export function DeleteAction({
+  what,
+  description,
+  isPending,
+  onDelete,
+}: DeleteActionProps): React.ReactElement {
+  const [isConfirming, setIsConfirming] = useState(false);
+  return (
+    <>
+      <Button
+        type="button"
+        variant="quiet"
+        className="text-danger sm:mr-auto"
+        onClick={() => setIsConfirming(true)}
+      >
+        Eliminar
+      </Button>
+      <DeleteConfirmDialog
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+        onConfirm={onDelete}
+        title={`¿Eliminar ${what}?`}
+        description={description}
+        isLoading={isPending}
+      />
+    </>
+  );
+}
