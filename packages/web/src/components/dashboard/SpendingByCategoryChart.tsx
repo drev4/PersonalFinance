@@ -44,7 +44,7 @@ function CustomTooltip({ active, payload }: CustomTooltipProps): React.ReactElem
   if (!item) return null;
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-md">
+    <div className="rounded-lg border border-gray-200 bg-surface px-3 py-2 shadow-md">
       <p className="mb-0.5 text-xs font-medium text-gray-700">{item.payload.name}</p>
       <p className="text-sm font-semibold text-gray-900">
         {formatCurrency(item.payload.total, 'EUR')}

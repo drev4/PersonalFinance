@@ -38,7 +38,7 @@ type FormValues = z.infer<typeof schema>;
 
 function EmptyResults(): React.ReactElement {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white py-16 text-center shadow-sm">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-surface py-16 text-center shadow-sm">
       <p className="text-sm text-gray-400">
         Rellena el formulario y pulsa &quot;Calcular&quot; para ver los resultados.
       </p>

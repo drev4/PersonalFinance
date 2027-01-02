@@ -125,10 +125,10 @@ export function BudgetDetailDialog({
                         cornerRadius={8}
                         fill={
                           progress.percentageUsed >= 100
-                            ? '#ef4444'
+                            ? 'var(--color-danger)'
                             : progress.percentageUsed >= 80
-                              ? '#eab308'
-                              : '#22c55e'
+                              ? 'var(--color-warn)'
+                              : 'var(--color-accent)'
                         }
                         angleAxisId={0}
                       />

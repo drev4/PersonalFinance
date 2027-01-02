@@ -30,6 +30,7 @@ import {
   FormMessage,
 } from '../../components/ui/form';
 import { Input } from '../../components/ui/input';
+import { TopBar } from '../../components/ui/TopBar';
 import { getApiErrorMessage } from '../../lib/apiError';
 import { useAuthStore } from '../../stores/authStore';
 import { useUiStore } from '../../stores/uiStore';
@@ -147,287 +148,286 @@ export default function SecurityPage(): React.ReactElement {
   }
 
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-8 max-w-2xl mx-auto">
-      {/* Page header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Seguridad</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Gestiona tu contraseña y la verificación en dos pasos.
-        </p>
-      </div>
+    <div className="animate-fade-in">
+      <TopBar title="Seguridad" back={{ to: '/settings', label: 'Ajustes' }} />
+      <div className="px-4 pb-10 lg:px-11 max-w-3xl">
+        {/* ── Change password ── */}
+        <Card className="mb-6">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-gray-500" aria-hidden="true" />
+              <CardTitle className="text-base">Cambiar contraseña</CardTitle>
+            </div>
+            <CardDescription>
+              Elige una contraseña segura que no uses en otros sitios. Al cambiarla se cerrará la
+              sesión en todos tus dispositivos.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...form}>
+              <form
+                onSubmit={form.handleSubmit(handlePasswordSubmit)}
+                noValidate
+                className="space-y-4"
+              >
+                {/* Current password */}
+                <FormField
+                  control={form.control}
+                  name="currentPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Contraseña actual</FormLabel>
+                      <div className="relative">
+                        <FormControl>
+                          <Input
+                            type={showCurrent ? 'text' : 'password'}
+                            placeholder="••••••••"
+                            autoComplete="current-password"
+                            className="pr-10"
+                            {...field}
+                          />
+                        </FormControl>
+                        <button
+                          type="button"
+                          aria-label={showCurrent ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                          onClick={() => setShowCurrent((p) => !p)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
+                        >
+                          {showCurrent ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-      {/* ── Change password ── */}
-      <Card className="mb-6">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-5 w-5 text-gray-500" aria-hidden="true" />
-            <CardTitle className="text-base">Cambiar contraseña</CardTitle>
-          </div>
-          <CardDescription>
-            Elige una contraseña segura que no uses en otros sitios. Al cambiarla se cerrará la
-            sesión en todos tus dispositivos.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(handlePasswordSubmit)}
-              noValidate
-              className="space-y-4"
-            >
-              {/* Current password */}
-              <FormField
-                control={form.control}
-                name="currentPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Contraseña actual</FormLabel>
-                    <div className="relative">
+                {/* New password */}
+                <FormField
+                  control={form.control}
+                  name="newPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Nueva contraseña</FormLabel>
+                      <div className="relative">
+                        <FormControl>
+                          <Input
+                            type={showNew ? 'text' : 'password'}
+                            placeholder="••••••••"
+                            autoComplete="new-password"
+                            className="pr-10"
+                            {...field}
+                          />
+                        </FormControl>
+                        <button
+                          type="button"
+                          aria-label={showNew ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                          onClick={() => setShowNew((p) => !p)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
+                        >
+                          {showNew ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                      <p className="text-xs text-gray-400 mt-1">
+                        Mínimo 8 caracteres, una mayúscula y un número.
+                      </p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Confirm password */}
+                <FormField
+                  control={form.control}
+                  name="confirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Confirmar nueva contraseña</FormLabel>
                       <FormControl>
                         <Input
-                          type={showCurrent ? 'text' : 'password'}
-                          placeholder="••••••••"
-                          autoComplete="current-password"
-                          className="pr-10"
-                          {...field}
-                        />
-                      </FormControl>
-                      <button
-                        type="button"
-                        aria-label={showCurrent ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                        onClick={() => setShowCurrent((p) => !p)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
-                      >
-                        {showCurrent ? (
-                          <EyeOff className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* New password */}
-              <FormField
-                control={form.control}
-                name="newPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Nueva contraseña</FormLabel>
-                    <div className="relative">
-                      <FormControl>
-                        <Input
-                          type={showNew ? 'text' : 'password'}
+                          type="password"
                           placeholder="••••••••"
                           autoComplete="new-password"
-                          className="pr-10"
                           {...field}
                         />
                       </FormControl>
-                      <button
-                        type="button"
-                        aria-label={showNew ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                        onClick={() => setShowNew((p) => !p)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
-                      >
-                        {showNew ? (
-                          <EyeOff className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
-                    </div>
-                    <p className="text-xs text-gray-400 mt-1">
-                      Mínimo 8 caracteres, una mayúscula y un número.
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="flex items-center gap-3 pt-1">
+                  <Button type="submit" disabled={form.formState.isSubmitting}>
+                    {form.formState.isSubmitting ? 'Guardando...' : 'Cambiar contraseña'}
+                  </Button>
+                  {passwordError && (
+                    <p className="text-sm text-red-600" role="alert">
+                      {passwordError}
                     </p>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                  )}
+                </div>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
 
-              {/* Confirm password */}
-              <FormField
-                control={form.control}
-                name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Confirmar nueva contraseña</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="password"
-                        placeholder="••••••••"
-                        autoComplete="new-password"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+        {/* ── Two-Factor Authentication ── */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-gray-500" aria-hidden="true" />
+              <CardTitle className="text-base">Verificación en dos pasos (2FA)</CardTitle>
+            </div>
+            <CardDescription>
+              {user?.twoFactorEnabled
+                ? 'Tu cuenta está protegida con autenticación de dos factores.'
+                : 'Añade una capa extra de seguridad con una app de autenticación.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {twoFactorError && (
+              <p className="text-sm text-red-600" role="alert">
+                {twoFactorError}
+              </p>
+            )}
 
-              <div className="flex items-center gap-3 pt-1">
-                <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? 'Guardando...' : 'Cambiar contraseña'}
-                </Button>
-                {passwordError && (
-                  <p className="text-sm text-red-600" role="alert">
-                    {passwordError}
-                  </p>
-                )}
-              </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
-
-      {/* ── Two-Factor Authentication ── */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-gray-500" aria-hidden="true" />
-            <CardTitle className="text-base">Verificación en dos pasos (2FA)</CardTitle>
-          </div>
-          <CardDescription>
-            {user?.twoFactorEnabled
-              ? 'Tu cuenta está protegida con autenticación de dos factores.'
-              : 'Añade una capa extra de seguridad con una app de autenticación.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {twoFactorError && (
-            <p className="text-sm text-red-600" role="alert">
-              {twoFactorError}
-            </p>
-          )}
-
-          {/* Idle */}
-          {twoFactorStep === 'idle' && (
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            {/* Idle */}
+            {twoFactorStep === 'idle' && (
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  {user?.twoFactorEnabled ? (
+                    <ShieldCheck className="h-5 w-5 text-green-500" aria-hidden="true" />
+                  ) : (
+                    <ShieldOff className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  )}
+                  <span className="text-sm font-medium text-gray-900">
+                    {user?.twoFactorEnabled ? 'Activado' : 'Desactivado'}
+                  </span>
+                </div>
                 {user?.twoFactorEnabled ? (
-                  <ShieldCheck className="h-5 w-5 text-green-500" aria-hidden="true" />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setTwoFactorStep('disable');
+                      setTwoFactorError(null);
+                    }}
+                  >
+                    Desactivar
+                  </Button>
                 ) : (
-                  <ShieldOff className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  <Button
+                    size="sm"
+                    onClick={() => void handleSetup2FA()}
+                    disabled={twoFactorLoading}
+                  >
+                    {twoFactorLoading ? 'Cargando...' : 'Activar 2FA'}
+                  </Button>
                 )}
-                <span className="text-sm font-medium text-gray-900">
-                  {user?.twoFactorEnabled ? 'Activado' : 'Desactivado'}
-                </span>
               </div>
-              {user?.twoFactorEnabled ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setTwoFactorStep('disable');
-                    setTwoFactorError(null);
-                  }}
-                >
-                  Desactivar
-                </Button>
-              ) : (
-                <Button size="sm" onClick={() => void handleSetup2FA()} disabled={twoFactorLoading}>
-                  {twoFactorLoading ? 'Cargando...' : 'Activar 2FA'}
-                </Button>
-              )}
-            </div>
-          )}
+            )}
 
-          {/* Setup — QR + code input */}
-          {twoFactorStep === 'setup' && setupData && (
-            <div className="space-y-4">
-              <p className="text-sm text-gray-600">
-                Escanea este código QR con tu app de autenticación (Google Authenticator, Authy,
-                etc.)
-              </p>
-              <div className="flex justify-center rounded-lg border bg-white p-4">
-                <QRCodeSVG value={setupData.otpauthUri} size={180} />
+            {/* Setup — QR + code input */}
+            {twoFactorStep === 'setup' && setupData && (
+              <div className="space-y-4">
+                <p className="text-sm text-gray-600">
+                  Escanea este código QR con tu app de autenticación (Google Authenticator, Authy,
+                  etc.)
+                </p>
+                <div className="flex justify-center rounded-lg border bg-surface p-4">
+                  <QRCodeSVG value={setupData.otpauthUri} size={180} />
+                </div>
+                <div className="rounded-md bg-gray-50 p-3">
+                  <p className="text-xs text-gray-500 mb-1">O introduce el código manualmente:</p>
+                  <code className="text-xs font-mono break-all text-gray-700">
+                    {setupData.secret}
+                  </code>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-gray-700">
+                    Código de verificación *
+                  </label>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="000000"
+                    maxLength={6}
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                    className="text-center text-xl tracking-widest w-40"
+                    autoComplete="one-time-code"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => void handleVerify2FA()}
+                    disabled={totpCode.length !== 6 || twoFactorLoading}
+                  >
+                    {twoFactorLoading ? 'Verificando...' : 'Confirmar y activar'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setTwoFactorStep('idle');
+                      setSetupData(null);
+                      setTotpCode('');
+                      setTwoFactorError(null);
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                </div>
               </div>
-              <div className="rounded-md bg-gray-50 p-3">
-                <p className="text-xs text-gray-500 mb-1">O introduce el código manualmente:</p>
-                <code className="text-xs font-mono break-all text-gray-700">
-                  {setupData.secret}
-                </code>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">
-                  Código de verificación *
-                </label>
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="000000"
-                  maxLength={6}
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
-                  className="text-center text-xl tracking-widest w-40"
-                  autoComplete="one-time-code"
-                />
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  onClick={() => void handleVerify2FA()}
-                  disabled={totpCode.length !== 6 || twoFactorLoading}
-                >
-                  {twoFactorLoading ? 'Verificando...' : 'Confirmar y activar'}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setTwoFactorStep('idle');
-                    setSetupData(null);
-                    setTotpCode('');
-                    setTwoFactorError(null);
-                  }}
-                >
-                  Cancelar
-                </Button>
-              </div>
-            </div>
-          )}
+            )}
 
-          {/* Disable — password confirmation */}
-          {twoFactorStep === 'disable' && (
-            <div className="space-y-4">
-              <p className="text-sm text-gray-600">
-                Introduce tu contraseña actual para desactivar el 2FA.
-              </p>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">Contraseña *</label>
-                <Input
-                  type="password"
-                  placeholder="Tu contraseña actual"
-                  value={disablePassword}
-                  onChange={(e) => setDisablePassword(e.target.value)}
-                  autoComplete="current-password"
-                  className="max-w-xs"
-                />
+            {/* Disable — password confirmation */}
+            {twoFactorStep === 'disable' && (
+              <div className="space-y-4">
+                <p className="text-sm text-gray-600">
+                  Introduce tu contraseña actual para desactivar el 2FA.
+                </p>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-gray-700">Contraseña *</label>
+                  <Input
+                    type="password"
+                    placeholder="Tu contraseña actual"
+                    value={disablePassword}
+                    onChange={(e) => setDisablePassword(e.target.value)}
+                    autoComplete="current-password"
+                    className="max-w-xs"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant="destructive"
+                    onClick={() => void handleDisable2FA()}
+                    disabled={!disablePassword || twoFactorLoading}
+                  >
+                    {twoFactorLoading ? 'Desactivando...' : 'Desactivar 2FA'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setTwoFactorStep('idle');
+                      setDisablePassword('');
+                      setTwoFactorError(null);
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="destructive"
-                  onClick={() => void handleDisable2FA()}
-                  disabled={!disablePassword || twoFactorLoading}
-                >
-                  {twoFactorLoading ? 'Desactivando...' : 'Desactivar 2FA'}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setTwoFactorStep('idle');
-                    setDisablePassword('');
-                    setTwoFactorError(null);
-                  }}
-                >
-                  Cancelar
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

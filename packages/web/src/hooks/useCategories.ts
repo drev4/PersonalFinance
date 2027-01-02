@@ -15,7 +15,26 @@ export const categoryKeys = {
   lists: () => [...categoryKeys.all, 'list'] as const,
 };
 
+export interface CategoryNode extends Category {
+  children?: CategoryNode[];
+}
+
+function flatten(nodes: CategoryNode[]): Category[] {
+  return nodes.flatMap((node) => [node, ...flatten(node.children ?? [])]);
+}
+
+/** Every category, each one followed by its subcategories. */
 export function useCategories(): UseQueryResult<Category[]> {
+  return useQuery({
+    queryKey: categoryKeys.lists(),
+    queryFn: getCategories,
+    staleTime: STALE_TIME,
+    select: flatten,
+  });
+}
+
+/** Top-level categories with their subcategories in `children`, as the API returns them. */
+export function useCategoryTree(): UseQueryResult<CategoryNode[]> {
   return useQuery({
     queryKey: categoryKeys.lists(),
     queryFn: getCategories,

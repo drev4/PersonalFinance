@@ -1,13 +1,5 @@
 import { format, parseISO } from 'date-fns';
-import {
-  RepeatIcon,
-  Pencil,
-  Trash2,
-  AlertCircle,
-  CalendarClock,
-  Plus,
-  CalendarDays,
-} from 'lucide-react';
+import { RepeatIcon, Pencil, Trash2, AlertCircle, CalendarClock, Plus } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import type React from 'react';
 import { Link } from 'react-router-dom';
@@ -26,6 +18,7 @@ import {
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { Skeleton } from '../../components/ui/skeleton';
+import { TopBar } from '../../components/ui/TopBar';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCategories } from '../../hooks/useCategories';
 import {
@@ -621,7 +614,7 @@ function RecurringRow({
   const isExpired = tx.recurring.endDate != null && new Date(tx.recurring.endDate) < new Date();
 
   return (
-    <div className="flex items-start gap-4 rounded-lg border border-gray-100 bg-white p-4 shadow-sm">
+    <div className="flex items-start gap-4 rounded-lg border border-gray-100 bg-surface p-4 shadow-sm">
       {/* Icon */}
       <div className="mt-0.5 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary-50">
         <RepeatIcon className="h-5 w-5 text-primary-600" aria-hidden="true" />
@@ -733,102 +726,90 @@ export default function RecurringPage(): React.ReactElement {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-100">
-            <RepeatIcon className="h-5 w-5 text-primary-600" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">Transacciones recurrentes</h1>
-            <p className="text-sm text-gray-500">
-              Plantillas que generan transacciones automáticamente.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link
-            to="/transactions/calendar"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-          >
-            <CalendarDays className="h-4 w-4" aria-hidden="true" />
-            Calendario
-          </Link>
-          <Button onClick={() => setCreateOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Nueva
-          </Button>
-        </div>
-      </div>
-
-      {/* Loading */}
-      {isLoading && (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-24 w-full rounded-lg" />
-          ))}
-        </div>
-      )}
-
-      {/* Empty */}
-      {!isLoading && (recurring ?? []).length === 0 && (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <RepeatIcon className="h-10 w-10 text-gray-300" aria-hidden="true" />
-            <div>
-              <p className="font-medium text-gray-700">Sin transacciones recurrentes</p>
-              <p className="mt-1 text-sm text-gray-400">
-                Crea una transacción y activa la recurrencia para que aparezca aquí.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Active */}
-      {!isLoading && active.length > 0 && (
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Activas ({active.length})
-          </p>
-          {active.map((tx) => (
-            <RecurringRow
-              key={tx._id}
-              tx={tx}
-              {...rowProps(tx)}
-              onEdit={setEditTx}
-              onCancel={setCancelTx}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Expired */}
-      {!isLoading && expired.length > 0 && (
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Expiradas ({expired.length})
-          </p>
-          {expired.map((tx) => (
-            <RecurringRow
-              key={tx._id}
-              tx={tx}
-              {...rowProps(tx)}
-              onEdit={setEditTx}
-              onCancel={setCancelTx}
-            />
-          ))}
-        </div>
-      )}
-
-      <CreateDialog
-        open={createOpen}
-        accounts={accounts ?? []}
-        onClose={() => setCreateOpen(false)}
+    <div className="animate-fade-in">
+      <TopBar
+        subtitle="Lo que se paga o se cobra solo"
+        action={
+          <>
+            <Button variant="outline" asChild>
+              <Link to="/transactions/calendar">Calendario</Link>
+            </Button>
+            <Button variant="outline" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Nuevo pago fijo
+            </Button>
+          </>
+        }
       />
-      <EditDialog open={editTx !== null} tx={editTx} onClose={() => setEditTx(null)} />
-      <CancelDialog open={cancelTx !== null} tx={cancelTx} onClose={() => setCancelTx(null)} />
+      <div className="space-y-6 px-4 pb-10 lg:px-11 max-w-4xl">
+        {/* Loading */}
+        {isLoading && (
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-24 w-full rounded-lg" />
+            ))}
+          </div>
+        )}
+
+        {/* Empty */}
+        {!isLoading && (recurring ?? []).length === 0 && (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+              <RepeatIcon className="h-10 w-10 text-gray-300" aria-hidden="true" />
+              <div>
+                <p className="font-medium text-gray-700">Sin transacciones recurrentes</p>
+                <p className="mt-1 text-sm text-gray-400">
+                  Crea una transacción y activa la recurrencia para que aparezca aquí.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Active */}
+        {!isLoading && active.length > 0 && (
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Activas ({active.length})
+            </p>
+            {active.map((tx) => (
+              <RecurringRow
+                key={tx._id}
+                tx={tx}
+                {...rowProps(tx)}
+                onEdit={setEditTx}
+                onCancel={setCancelTx}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Expired */}
+        {!isLoading && expired.length > 0 && (
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Expiradas ({expired.length})
+            </p>
+            {expired.map((tx) => (
+              <RecurringRow
+                key={tx._id}
+                tx={tx}
+                {...rowProps(tx)}
+                onEdit={setEditTx}
+                onCancel={setCancelTx}
+              />
+            ))}
+          </div>
+        )}
+
+        <CreateDialog
+          open={createOpen}
+          accounts={accounts ?? []}
+          onClose={() => setCreateOpen(false)}
+        />
+        <EditDialog open={editTx !== null} tx={editTx} onClose={() => setEditTx(null)} />
+        <CancelDialog open={cancelTx !== null} tx={cancelTx} onClose={() => setCancelTx(null)} />
+      </div>
     </div>
   );
 }

@@ -31,6 +31,8 @@ export interface TransactionFilters {
   type?: string;
   search?: string;
   tags?: string[];
+  /** Only real income and expenses that still have no category. */
+  uncategorized?: boolean;
   page?: number;
   limit?: number;
 }
@@ -112,6 +114,11 @@ export async function findMany(
 
   if (filters.tags !== undefined && filters.tags.length > 0) {
     query['tags'] = { $in: filters.tags };
+  }
+
+  if (filters.uncategorized === true) {
+    Object.assign(query, REAL_CASHFLOW, { categoryId: null });
+    query['type'] ??= { $in: ['income', 'expense'] };
   }
 
   const page = Math.max(1, filters.page ?? 1);

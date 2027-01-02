@@ -64,7 +64,7 @@ export function NotificationItem({
     <div
       className={cn(
         'flex items-start gap-3 rounded-lg px-3 py-3 transition-colors',
-        notification.isRead ? 'bg-white' : 'bg-blue-50',
+        notification.isRead ? 'bg-surface' : 'bg-blue-50',
         (actionUrl || !notification.isRead) && 'cursor-pointer hover:bg-gray-50',
       )}
       onClick={handleClick}
@@ -77,7 +77,7 @@ export function NotificationItem({
       }}
       aria-label={`${notification.title}${notification.isRead ? '' : ' — no leída'}`}
     >
-      <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-gray-100">
+      <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-surface shadow-sm ring-1 ring-gray-100">
         <NotificationIcon type={notification.type} />
       </div>
 

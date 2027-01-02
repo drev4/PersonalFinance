@@ -7,6 +7,7 @@ import { BudgetCard } from '../../components/budgets/BudgetCard';
 import { BudgetComparisonChart } from '../../components/budgets/BudgetComparisonChart';
 import { BudgetFormDialog } from '../../components/budgets/BudgetFormDialog';
 import { Alert, AlertTitle, AlertDescription } from '../../components/ui/alert';
+import { Button } from '../../components/ui/button';
 import { EmptyState } from '../../components/ui/empty-state';
 import { Select } from '../../components/ui/select';
 import { Skeleton } from '../../components/ui/skeleton';
@@ -33,7 +34,7 @@ function ComparisonSection({ budgets }: ComparisonSectionProps): React.ReactElem
     <div
       style={{
         background: 'var(--surface)',
-        border: '0.5px solid var(--hairline)',
+        border: '1px solid var(--hairline)',
         borderRadius: 20,
         overflow: 'hidden',
         marginTop: 24,
@@ -81,7 +82,7 @@ function ComparisonSection({ budgets }: ComparisonSectionProps): React.ReactElem
                   width: 10,
                   height: 10,
                   borderRadius: '50%',
-                  background: 'var(--accent)',
+                  background: 'var(--color-ink-2)',
                   display: 'inline-block',
                 }}
               />
@@ -159,7 +160,7 @@ function BudgetsSkeleton(): React.ReactElement {
           key={i}
           style={{
             background: 'var(--surface)',
-            border: '0.5px solid var(--hairline)',
+            border: '1px solid var(--hairline)',
             borderRadius: 16,
             padding: 20,
           }}
@@ -196,32 +197,16 @@ export default function BudgetsPage(): React.ReactElement {
   return (
     <div className="animate-fade-in">
       <TopBar
-        title="Presupuestos"
         subtitle={currentMonthLabel()}
         action={
-          <button
-            onClick={() => setFormOpen(true)}
-            style={{
-              background: 'var(--accent)',
-              color: '#0A0A0A',
-              padding: '10px 16px',
-              borderRadius: 12,
-              fontSize: 13,
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              border: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            <Plus size={16} />
+          <Button variant="outline" onClick={() => setFormOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Nuevo presupuesto
-          </button>
+          </Button>
         }
       />
 
-      <div className="px-4 pb-16 pt-7 sm:px-10">
+      <div className="px-4 pb-10 lg:px-11">
         {/* Alerts banner */}
         {hasAlerts && (
           <div style={{ marginBottom: 20 }}>

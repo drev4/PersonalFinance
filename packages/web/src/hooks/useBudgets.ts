@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseQueryResult, UseMutationResult } from '@tanstack/react-query';
 import {
   getBudgets,
@@ -10,6 +10,7 @@ import {
 } from '../api/budgets.api';
 import type {
   Budget,
+  BudgetItemProgress,
   BudgetProgress,
   BudgetAlert,
   CreateBudgetDTO,
@@ -40,6 +41,20 @@ export function useBudgetProgress(id: string): UseQueryResult<BudgetProgress> {
     queryFn: () => getBudgetProgress(id),
     staleTime: STALE_TIME,
     enabled: Boolean(id),
+  });
+}
+
+/** Every category with an active monthly budget and how much of it is left. */
+export function useMonthlyBudgetItems(): BudgetItemProgress[] {
+  const { data: budgets = [] } = useBudgets();
+  const monthly = budgets.filter((b) => b.isActive && b.period === 'monthly');
+  return useQueries({
+    queries: monthly.map((b) => ({
+      queryKey: budgetKeys.progress(b._id),
+      queryFn: () => getBudgetProgress(b._id),
+      staleTime: STALE_TIME,
+    })),
+    combine: (results) => results.flatMap((result) => result.data?.items ?? []),
   });
 }
 

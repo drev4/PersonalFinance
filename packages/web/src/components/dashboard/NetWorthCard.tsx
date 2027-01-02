@@ -125,7 +125,7 @@ export default function NetWorthCard({
                 className={cn(
                   'rounded-full px-2.5 py-0.5 text-xs font-medium capitalize transition-all',
                   view === v
-                    ? 'bg-white text-gray-900 shadow-sm'
+                    ? 'bg-surface text-gray-900 shadow-sm'
                     : 'text-gray-500 hover:text-gray-700',
                 )}
               >

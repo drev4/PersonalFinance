@@ -133,6 +133,8 @@ export interface TransactionFilters {
   to?: string;
   search?: string;
   tags?: string[];
+  /** Only real income and expenses without a category */
+  uncategorized?: boolean;
   page?: number;
   limit?: number;
 }

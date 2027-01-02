@@ -72,6 +72,10 @@ const ListQuerySchema = z.object({
     .string()
     .transform((s) => s.split(',').filter(Boolean))
     .optional(),
+  uncategorized: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
   page: positiveIntQuery.optional(),
   limit: positiveIntQuery.optional(),
 });

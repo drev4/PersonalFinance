@@ -6,7 +6,11 @@ import {
   updateCategoryRule,
   deleteCategoryRule,
 } from '../api/categoryRules.api';
-import type { CategoryRule, CreateCategoryRuleDTO, UpdateCategoryRuleDTO } from '../api/categoryRules.api';
+import type {
+  CategoryRule,
+  CreateCategoryRuleDTO,
+  UpdateCategoryRuleDTO,
+} from '../api/categoryRules.api';
 
 const STALE_TIME = 1000 * 60 * 5;
 
@@ -23,7 +27,11 @@ export function useCategoryRules(): UseQueryResult<CategoryRule[]> {
   });
 }
 
-export function useCreateCategoryRule(): UseMutationResult<CategoryRule, Error, CreateCategoryRuleDTO> {
+export function useCreateCategoryRule(): UseMutationResult<
+  CategoryRule,
+  Error,
+  CreateCategoryRuleDTO
+> {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createCategoryRule,

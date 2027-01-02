@@ -94,7 +94,7 @@ function formatEurAxis(value: number): string {
 
 function EmptyResults(): React.ReactElement {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white py-16 text-center shadow-sm">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-surface py-16 text-center shadow-sm">
       <p className="text-sm text-gray-400">
         Rellena el formulario y pulsa &quot;Calcular&quot; para ver los resultados.
       </p>
@@ -163,7 +163,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
       <ResultsCard metrics={metrics} />
 
       {/* Stacked area chart */}
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="rounded-xl border border-gray-200 bg-surface p-4 shadow-sm">
         <h3 className="mb-3 text-sm font-semibold text-gray-900">
           Capital amortizado vs Intereses acumulados
         </h3>
@@ -171,30 +171,30 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
           <AreaChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="gradCapital" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#2563eb" stopOpacity={0.05} />
+                <stop offset="5%" stopColor="var(--color-ink)" stopOpacity={0.3} />
+                <stop offset="95%" stopColor="var(--color-ink)" stopOpacity={0.05} />
               </linearGradient>
               <linearGradient id="gradIntereses" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#dc2626" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#dc2626" stopOpacity={0.05} />
+                <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.3} />
+                <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0.05} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" />
             <XAxis
               dataKey="mes"
-              tick={{ fontSize: 11, fill: '#9ca3af' }}
+              tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
               tickLine={false}
               label={{
                 value: 'Mes',
                 position: 'insideBottom',
                 offset: -2,
                 fontSize: 11,
-                fill: '#9ca3af',
+                fill: 'var(--color-ink-2)',
               }}
             />
             <YAxis
               tickFormatter={formatEurAxis}
-              tick={{ fontSize: 11, fill: '#9ca3af' }}
+              tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
               tickLine={false}
               axisLine={false}
               width={52}
@@ -215,7 +215,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
               dataKey="capital"
               name="Capital amortizado"
               stackId="1"
-              stroke="#2563eb"
+              stroke="var(--color-ink)"
               fill="url(#gradCapital)"
               strokeWidth={2}
             />
@@ -224,7 +224,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
               dataKey="intereses"
               name="Intereses acumulados"
               stackId="1"
-              stroke="#dc2626"
+              stroke="var(--color-accent)"
               fill="url(#gradIntereses)"
               strokeWidth={2}
             />
@@ -233,15 +233,19 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
       </div>
 
       {/* Line chart — pending balance */}
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="rounded-xl border border-gray-200 bg-surface p-4 shadow-sm">
         <h3 className="mb-3 text-sm font-semibold text-gray-900">Capital pendiente</h3>
         <ResponsiveContainer width="100%" height={180}>
           <LineChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-            <XAxis dataKey="mes" tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" />
+            <XAxis
+              dataKey="mes"
+              tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
+              tickLine={false}
+            />
             <YAxis
               tickFormatter={formatEurAxis}
-              tick={{ fontSize: 11, fill: '#9ca3af' }}
+              tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
               tickLine={false}
               axisLine={false}
               width={52}
@@ -260,7 +264,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
               type="monotone"
               dataKey="capitalPendiente"
               name="Capital pendiente"
-              stroke="#7c3aed"
+              stroke="var(--color-accent)"
               strokeWidth={2}
               dot={false}
             />

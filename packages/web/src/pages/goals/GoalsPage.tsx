@@ -4,6 +4,7 @@ import type React from 'react';
 import { GoalCard } from '../../components/goals/GoalCard';
 import { GoalFormDialog } from '../../components/goals/GoalFormDialog';
 import { Amount } from '../../components/ui/Amount';
+import { Button } from '../../components/ui/button';
 import { EmptyState } from '../../components/ui/empty-state';
 import { Skeleton } from '../../components/ui/skeleton';
 import { TopBar } from '../../components/ui/TopBar';
@@ -17,7 +18,7 @@ function GoalsSkeleton(): React.ReactElement {
           key={i}
           style={{
             background: 'var(--surface)',
-            border: '0.5px solid var(--hairline)',
+            border: '1px solid var(--hairline)',
             borderRadius: 16,
             padding: 20,
           }}
@@ -56,32 +57,16 @@ export default function GoalsPage(): React.ReactElement {
       style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
     >
       <TopBar
-        title="Metas de ahorro"
         subtitle={`${activeGoals.length} ${activeGoals.length === 1 ? 'meta activa' : 'metas activas'}`}
         action={
-          <button
-            onClick={() => setFormOpen(true)}
-            style={{
-              background: 'var(--accent)',
-              color: '#0A0A0A',
-              padding: '10px 16px',
-              borderRadius: 12,
-              fontSize: 13,
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              border: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            <Plus size={16} />
+          <Button variant="outline" onClick={() => setFormOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Nueva meta
-          </button>
+          </Button>
         }
       />
 
-      <div style={{ padding: '28px 40px 60px', overflow: 'auto', flex: 1 }}>
+      <div className="px-4 pb-10 lg:px-11">
         {/* Total saved header */}
         {(goals?.length ?? 0) > 0 && (
           <div style={{ marginBottom: 32 }}>
@@ -127,7 +112,7 @@ export default function GoalsPage(): React.ReactElement {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     background: 'var(--surface)',
-                    border: '0.5px solid var(--hairline)',
+                    border: '1px solid var(--hairline)',
                     borderRadius: 12,
                     padding: '12px 16px',
                     color: 'var(--text-2)',

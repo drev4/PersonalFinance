@@ -40,14 +40,14 @@ const QUICK_NAV: ResultItem[] = [
   {
     id: 'nav-dashboard',
     group: 'nav',
-    label: 'Dashboard',
+    label: 'Inicio',
     icon: <LayoutDashboard className="h-4 w-4" aria-hidden="true" />,
     href: '/dashboard',
   },
   {
     id: 'nav-transactions',
     group: 'nav',
-    label: 'Transacciones',
+    label: 'Movimientos',
     icon: <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />,
     href: '/transactions',
   },
@@ -82,8 +82,8 @@ const QUICK_NAV: ResultItem[] = [
 ];
 
 const GROUP_LABELS: Record<ResultGroup, string> = {
-  nav: 'Navegación rápida',
-  transaction: 'Transacciones',
+  nav: 'Ir a',
+  transaction: 'Movimientos',
   account: 'Cuentas',
   holding: 'Inversiones',
 };
@@ -92,7 +92,7 @@ const GROUP_LABELS: Record<ResultGroup, string> = {
 
 function txToResult(tx: Transaction): ResultItem {
   const sign = tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : '';
-  const color = tx.type === 'income' ? '#00C896' : tx.type === 'expense' ? '#FF4757' : '#8B5CF6';
+  const color = tx.type === 'income' ? 'var(--color-accent)' : 'var(--color-ink)';
   return {
     id: tx._id,
     group: 'transaction',
@@ -125,7 +125,7 @@ function holdingToResult(h: HoldingWithValue): ResultItem {
     label: h.symbol,
     sublabel: h.assetType.toUpperCase(),
     meta: `${sign}${h.pnlPercentage.toFixed(2)}%`,
-    metaColor: h.pnl >= 0 ? '#00C896' : '#FF4757',
+    metaColor: h.pnl >= 0 ? 'var(--color-accent)' : 'var(--color-danger)',
     icon: <BarChart2 className="h-4 w-4 text-gray-400" aria-hidden="true" />,
     href: '/holdings',
   };
@@ -315,7 +315,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps): React.Re
       />
 
       {/* Panel */}
-      <div className="relative w-full max-w-xl mx-4 rounded-xl bg-white shadow-2xl ring-1 ring-black/5 overflow-hidden">
+      <div className="relative w-full max-w-xl mx-4 rounded-xl bg-surface shadow-2xl ring-1 ring-black/5 overflow-hidden">
         {/* Input */}
         <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3">
           <Search className="h-5 w-5 flex-shrink-0 text-gray-400" aria-hidden="true" />

@@ -9,6 +9,7 @@ import { downloadSimulationPdf } from '../../api/simulators.api';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
+import { TopBar } from '../../components/ui/TopBar';
 import { useSavedSimulations, useDeleteSimulation } from '../../hooks/useSimulators';
 import type { SavedSimulation } from '../../types/api';
 
@@ -47,7 +48,7 @@ const TAB_LABELS: Record<string, string> = {
 
 function EmptyState(): React.ReactElement {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white py-16 text-center">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-surface py-16 text-center">
       <BookMarked className="mx-auto mb-3 h-10 w-10 text-gray-300" aria-hidden="true" />
       <p className="text-sm font-medium text-gray-500">No hay simulaciones guardadas</p>
       <p className="mt-1 text-xs text-gray-400">
@@ -107,7 +108,7 @@ function SimulationCard({
   }
 
   return (
-    <div className="flex items-start justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md">
+    <div className="flex items-start justify-between gap-4 rounded-xl border border-gray-200 bg-surface p-4 shadow-sm transition-shadow hover:shadow-md">
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1">
           <Badge variant={config.variant}>{config.label}</Badge>
@@ -210,55 +211,43 @@ export default function SavedSimulationsPage(): React.ReactElement {
   }
 
   return (
-    <div className="min-h-full p-4 sm:p-6 lg:p-8">
-      {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Simulaciones guardadas</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Accede a tus cálculos guardados, abrelos o descarga el PDF.
-          </p>
-        </div>
-        <Link to="/simulators">
-          <Button variant="outline" size="sm">
-            Volver a simuladores
-          </Button>
-        </Link>
+    <div className="animate-fade-in">
+      <TopBar title="Simulaciones guardadas" back={{ to: '/simulators', label: 'Simular' }} />
+      <div className="space-y-6 px-4 pb-10 lg:px-11">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-16">
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-600 border-t-transparent" />
+          </div>
+        ) : (
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="mb-1 flex-wrap gap-1">
+              {TAB_TYPES.map((type) => {
+                const count = getCount(type);
+                return (
+                  <TabsTrigger key={type} value={type}>
+                    {TAB_LABELS[type]}
+                    {count > 0 && (
+                      <span className="ml-1.5 rounded-full bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
+                        {count}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+
+            {TAB_TYPES.map((type) => (
+              <TabsContent key={type} value={type}>
+                <SimulationList
+                  simulations={getFilteredSimulations(type)}
+                  onDelete={handleDelete}
+                  deletingId={deletingId}
+                />
+              </TabsContent>
+            ))}
+          </Tabs>
+        )}
       </div>
-
-      {isLoading ? (
-        <div className="flex items-center justify-center py-16">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-600 border-t-transparent" />
-        </div>
-      ) : (
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="mb-1 flex-wrap gap-1">
-            {TAB_TYPES.map((type) => {
-              const count = getCount(type);
-              return (
-                <TabsTrigger key={type} value={type}>
-                  {TAB_LABELS[type]}
-                  {count > 0 && (
-                    <span className="ml-1.5 rounded-full bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
-                      {count}
-                    </span>
-                  )}
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-
-          {TAB_TYPES.map((type) => (
-            <TabsContent key={type} value={type}>
-              <SimulationList
-                simulations={getFilteredSimulations(type)}
-                onDelete={handleDelete}
-                deletingId={deletingId}
-              />
-            </TabsContent>
-          ))}
-        </Tabs>
-      )}
     </div>
   );
 }

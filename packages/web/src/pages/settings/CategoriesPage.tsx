@@ -15,8 +15,11 @@ import {
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { Skeleton } from '../../components/ui/skeleton';
+import { TopBar } from '../../components/ui/TopBar';
 import {
   useCategories,
+  useCategoryTree,
+  type CategoryNode,
   useCreateCategory,
   useUpdateCategory,
   useDeleteCategory,
@@ -412,10 +415,6 @@ function DeleteDialog({ open, category, onClose }: DeleteDialogProps): React.Rea
 
 // ─── Category row ─────────────────────────────────────────────────────────────
 
-interface CategoryNode extends Category {
-  children?: CategoryNode[];
-}
-
 interface CategoryRowProps {
   category: CategoryNode;
   allCategories: Category[];
@@ -580,7 +579,8 @@ function Section({
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function CategoriesPage(): React.ReactElement {
-  const { data: rawCategories, isLoading } = useCategories();
+  const { data: treeCategories = [], isLoading } = useCategoryTree();
+  const { data: flatCategories = [] } = useCategories();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | undefined>(undefined);
@@ -589,17 +589,6 @@ export default function CategoriesPage(): React.ReactElement {
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
-
-  const treeCategories = (rawCategories as CategoryNode[] | undefined) ?? [];
-
-  const flatCategories: Category[] = [];
-  function flatten(nodes: CategoryNode[]): void {
-    for (const n of nodes) {
-      flatCategories.push(n);
-      if (n.children) flatten(n.children);
-    }
-  }
-  flatten(treeCategories);
 
   const incomeRoots = treeCategories.filter((c) => c.type === 'income');
   const expenseRoots = treeCategories.filter((c) => c.type === 'expense');
@@ -637,68 +626,59 @@ export default function CategoriesPage(): React.ReactElement {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-6">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-100">
-          <Tag className="h-5 w-5 text-primary-600" aria-hidden="true" />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">Categorías</h1>
-          <p className="text-sm text-gray-500">
-            Organiza tus transacciones con categorías personalizadas.
-          </p>
-        </div>
+    <div className="animate-fade-in">
+      <TopBar title="Tus categorías" back={{ to: '/settings', label: 'Ajustes' }} />
+      <div className="space-y-6 px-4 pb-10 lg:px-11 max-w-4xl">
+        {isLoading && (
+          <div className="space-y-3">
+            <Skeleton className="h-40 w-full rounded-xl" />
+            <Skeleton className="h-40 w-full rounded-xl" />
+          </div>
+        )}
+
+        {!isLoading && (
+          <>
+            <Section
+              title="Gastos"
+              type="expense"
+              roots={expenseRoots}
+              allCategories={flatCategories}
+              onNew={openCreate}
+              onEdit={openEdit}
+              onDelete={openDelete}
+              onAddChild={openAddChild}
+            />
+            <Section
+              title="Ingresos"
+              type="income"
+              roots={incomeRoots}
+              allCategories={flatCategories}
+              onNew={openCreate}
+              onEdit={openEdit}
+              onDelete={openDelete}
+              onAddChild={openAddChild}
+            />
+          </>
+        )}
+
+        <CategoryFormDialog
+          open={formOpen}
+          category={editingCategory}
+          parentCategory={parentCategory}
+          allCategories={flatCategories}
+          defaultType={defaultType}
+          onClose={closeForm}
+        />
+
+        <DeleteDialog
+          open={deleteOpen}
+          category={deletingCategory}
+          onClose={() => {
+            setDeleteOpen(false);
+            setDeletingCategory(null);
+          }}
+        />
       </div>
-
-      {isLoading && (
-        <div className="space-y-3">
-          <Skeleton className="h-40 w-full rounded-xl" />
-          <Skeleton className="h-40 w-full rounded-xl" />
-        </div>
-      )}
-
-      {!isLoading && (
-        <>
-          <Section
-            title="Gastos"
-            type="expense"
-            roots={expenseRoots}
-            allCategories={flatCategories}
-            onNew={openCreate}
-            onEdit={openEdit}
-            onDelete={openDelete}
-            onAddChild={openAddChild}
-          />
-          <Section
-            title="Ingresos"
-            type="income"
-            roots={incomeRoots}
-            allCategories={flatCategories}
-            onNew={openCreate}
-            onEdit={openEdit}
-            onDelete={openDelete}
-            onAddChild={openAddChild}
-          />
-        </>
-      )}
-
-      <CategoryFormDialog
-        open={formOpen}
-        category={editingCategory}
-        parentCategory={parentCategory}
-        allCategories={flatCategories}
-        defaultType={defaultType}
-        onClose={closeForm}
-      />
-
-      <DeleteDialog
-        open={deleteOpen}
-        category={deletingCategory}
-        onClose={() => {
-          setDeleteOpen(false);
-          setDeletingCategory(null);
-        }}
-      />
     </div>
   );
 }

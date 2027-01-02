@@ -2,6 +2,7 @@ import { Home, CreditCard, TrendingUp, Zap, Sunset, BookMarked, ArrowRight } fro
 import type React from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
+import { TopBar } from '../../components/ui/TopBar';
 import { useSavedSimulations } from '../../hooks/useSimulators';
 
 interface SimulatorCard {
@@ -29,8 +30,8 @@ const SIMULATOR_CARDS: SimulatorCard[] = [
       'Simula cualquier préstamo personal. Calcula TIN, TAE y el impacto de comisiones de apertura.',
     icon: <CreditCard className="h-6 w-6" aria-hidden="true" />,
     to: '/simulators/loan',
-    color: 'text-violet-600',
-    bgColor: 'bg-violet-50',
+    color: 'text-accent',
+    bgColor: 'bg-accent-soft',
   },
   {
     title: 'Inversión / Interés compuesto',
@@ -66,75 +67,70 @@ export default function SimulatorsPage(): React.ReactElement {
   const hasSaved = (saved?.length ?? 0) > 0;
 
   return (
-    <div className="min-h-full p-4 sm:p-6 lg:p-8">
-      {/* Header */}
-      <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Simuladores financieros</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Toma decisiones informadas con nuestras calculadoras financieras avanzadas.
-          </p>
-        </div>
-        {hasSaved && (
-          <Link to="/simulators/saved">
-            <Button variant="outline" size="sm" className="gap-2">
-              <BookMarked className="h-4 w-4" aria-hidden="true" />
-              Simulaciones guardadas ({saved?.length})
+    <div className="animate-fade-in">
+      <TopBar
+        subtitle="Haz cuentas antes de decidir"
+        action={
+          hasSaved && (
+            <Button variant="outline" asChild>
+              <Link to="/simulators/saved">Guardadas ({saved?.length})</Link>
             </Button>
-          </Link>
-        )}
-      </div>
-
-      {/* Cards grid */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {SIMULATOR_CARDS.map((card) => (
-          <div
-            key={card.to}
-            className="group flex flex-col rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
-          >
+          )
+        }
+      />
+      <div className="space-y-6 px-4 pb-10 lg:px-11">
+        {/* Cards grid */}
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {SIMULATOR_CARDS.map((card) => (
             <div
-              className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl ${card.bgColor} ${card.color}`}
+              key={card.to}
+              className="group flex flex-col rounded-xl border border-gray-200 bg-surface p-6 shadow-sm transition-shadow hover:shadow-md"
             >
-              {card.icon}
+              <div
+                className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl ${card.bgColor} ${card.color}`}
+              >
+                {card.icon}
+              </div>
+              <h2 className="mb-2 text-base font-semibold text-gray-900">{card.title}</h2>
+              <p className="flex-1 text-sm text-gray-500">{card.description}</p>
+              <div className="mt-5">
+                <Link to={card.to}>
+                  <Button className="w-full gap-2">
+                    Abrir simulador
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </Link>
+              </div>
             </div>
-            <h2 className="mb-2 text-base font-semibold text-gray-900">{card.title}</h2>
-            <p className="flex-1 text-sm text-gray-500">{card.description}</p>
-            <div className="mt-5">
-              <Link to={card.to}>
-                <Button className="w-full gap-2">
-                  Abrir simulador
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          ))}
+        </div>
+
+        {/* Saved simulations link */}
+        {hasSaved && (
+          <div className="mt-8 rounded-xl border border-gray-200 bg-gray-50 p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <BookMarked className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-medium text-gray-900">
+                    Tienes {saved?.length} simulación{(saved?.length ?? 0) !== 1 ? 'es' : ''}{' '}
+                    guardada
+                    {(saved?.length ?? 0) !== 1 ? 's' : ''}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Accede a ellas para retomar tus cálculos o descargar PDF.
+                  </p>
+                </div>
+              </div>
+              <Link to="/simulators/saved">
+                <Button variant="outline" size="sm">
+                  Ver todas
                 </Button>
               </Link>
             </div>
           </div>
-        ))}
+        )}
       </div>
-
-      {/* Saved simulations link */}
-      {hasSaved && (
-        <div className="mt-8 rounded-xl border border-gray-200 bg-gray-50 p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <BookMarked className="h-5 w-5 text-gray-400" aria-hidden="true" />
-              <div>
-                <p className="text-sm font-medium text-gray-900">
-                  Tienes {saved?.length} simulación{(saved?.length ?? 0) !== 1 ? 'es' : ''} guardada
-                  {(saved?.length ?? 0) !== 1 ? 's' : ''}
-                </p>
-                <p className="text-xs text-gray-500">
-                  Accede a ellas para retomar tus cálculos o descargar PDF.
-                </p>
-              </div>
-            </div>
-            <Link to="/simulators/saved">
-              <Button variant="outline" size="sm">
-                Ver todas
-              </Button>
-            </Link>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

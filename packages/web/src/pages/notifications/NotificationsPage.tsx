@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import { EmptyState } from '../../components/ui/empty-state';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
+import { TopBar } from '../../components/ui/TopBar';
 import {
   useNotifications,
   useMarkAsRead,
@@ -21,7 +22,7 @@ function NotificationsSkeleton(): React.ReactElement {
       {Array.from({ length: 6 }).map((_, i) => (
         <div
           key={i}
-          className="flex items-start gap-3 rounded-xl border border-gray-100 bg-white px-4 py-4"
+          className="flex items-start gap-3 rounded-xl border border-gray-100 bg-surface px-4 py-4"
         >
           <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
           <div className="flex-1 space-y-2">
@@ -60,7 +61,7 @@ function NotificationTabContent({ unreadOnly }: NotificationTabContentProps): Re
     return (
       <EmptyState
         icon={<Bell className="h-8 w-8" />}
-        title={unreadOnly ? 'Sin notificaciones sin leer' : 'Sin notificaciones'}
+        title={unreadOnly ? 'Sin avisos sin leer' : 'Sin avisos'}
         description={
           unreadOnly
             ? 'Todas tus notificaciones han sido leídas. Bien hecho.'
@@ -73,7 +74,7 @@ function NotificationTabContent({ unreadOnly }: NotificationTabContentProps): Re
 
   return (
     <div className="space-y-2">
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white divide-y divide-gray-50">
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-surface divide-y divide-gray-50">
         {notifications.map((notification) => (
           <NotificationItem
             key={notification._id}
@@ -127,55 +128,50 @@ export default function NotificationsPage(): React.ReactElement {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Notificaciones</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Mantente al tanto de lo que ocurre en tu cuenta.
-          </p>
-        </div>
+    <div className="animate-fade-in">
+      <TopBar
+        title="Avisos"
+        back={{ to: '/dashboard', label: 'Inicio' }}
+        action={
+          <>
+            {' '}
+            <Button
+              variant="outline"
+              onClick={handleMarkAllAsRead}
+              disabled={markAllAsRead.isPending}
+            >
+              <CheckCheck className="h-4 w-4" aria-hidden="true" />
+              {markAllAsRead.isPending ? 'Marcando...' : 'Marcar todo leído'}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleDeleteRead}
+              disabled={deleteRead.isPending}
+              className="text-danger"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              {deleteRead.isPending ? 'Eliminando...' : 'Eliminar leídas'}
+            </Button>
+          </>
+        }
+      />
+      <div className="max-w-4xl px-4 pb-10 lg:px-11">
+        {/* Tabs */}
+        <Tabs defaultValue="all">
+          <TabsList className="mb-4">
+            <TabsTrigger value="all">Todas</TabsTrigger>
+            <TabsTrigger value="unread">No leídas</TabsTrigger>
+          </TabsList>
 
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleMarkAllAsRead}
-            disabled={markAllAsRead.isPending}
-            className="gap-1.5"
-          >
-            <CheckCheck className="h-4 w-4" aria-hidden="true" />
-            {markAllAsRead.isPending ? 'Marcando...' : 'Marcar todo leído'}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleDeleteRead}
-            disabled={deleteRead.isPending}
-            className="gap-1.5 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-            {deleteRead.isPending ? 'Eliminando...' : 'Eliminar leídas'}
-          </Button>
-        </div>
+          <TabsContent value="all">
+            <NotificationTabContent />
+          </TabsContent>
+
+          <TabsContent value="unread">
+            <NotificationTabContent unreadOnly />
+          </TabsContent>
+        </Tabs>
       </div>
-
-      {/* Tabs */}
-      <Tabs defaultValue="all">
-        <TabsList className="mb-4">
-          <TabsTrigger value="all">Todas</TabsTrigger>
-          <TabsTrigger value="unread">No leídas</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="all">
-          <NotificationTabContent />
-        </TabsContent>
-
-        <TabsContent value="unread">
-          <NotificationTabContent unreadOnly />
-        </TabsContent>
-      </Tabs>
     </div>
   );
 }

@@ -40,9 +40,9 @@ function buildChartData(items: BudgetItemProgress[]): ChartRow[] {
 }
 
 function barColor(status: BudgetItemProgress['status']): string {
-  if (status === 'exceeded') return '#FF4757';
-  if (status === 'warning') return '#F59E0B';
-  return '#00C896';
+  if (status === 'exceeded') return 'var(--color-danger)';
+  if (status === 'warning') return 'var(--color-warn)';
+  return 'var(--color-accent)';
 }
 
 // ─── Custom tooltip ───────────────────────────────────────────────────────────
@@ -68,12 +68,12 @@ function CustomTooltip({ active, payload }: CustomTooltipProps): React.ReactElem
   const pct = budgeted?.value ? ((spent?.value ?? 0) / budgeted.value) * 100 : 0;
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 shadow-md text-xs">
+    <div className="rounded-lg border border-gray-200 bg-surface px-3 py-2.5 shadow-md text-xs">
       <p className="mb-1.5 font-semibold text-gray-800">{row.fullName}</p>
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-gray-500">
-            <span className="inline-block h-2 w-2 rounded-full bg-primary-500" />
+            <span className="inline-block h-2 w-2 rounded-full bg-ink-2" />
             Presupuestado
           </span>
           <span className="font-medium text-gray-900">
@@ -103,22 +103,6 @@ function CustomTooltip({ active, payload }: CustomTooltipProps): React.ReactElem
   );
 }
 
-// ─── Spent bar with per-item coloring ─────────────────────────────────────────
-
-interface SpentCellsProps {
-  data: ChartRow[];
-}
-
-function SpentCells({ data }: SpentCellsProps): React.ReactElement {
-  return (
-    <>
-      {data.map((entry) => (
-        <Cell key={`spent-${entry.fullName}`} fill={barColor(entry.status)} />
-      ))}
-    </>
-  );
-}
-
 // ─── Component ────────────────────────────────────────────────────────────────
 
 interface BudgetComparisonChartProps {
@@ -143,11 +127,11 @@ export function BudgetComparisonChart({ items }: BudgetComparisonChartProps): Re
         barCategoryGap="28%"
         barGap={4}
       >
-        <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="#f0f0f5" />
+        <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="var(--color-line)" />
         <XAxis
           type="number"
           tickFormatter={(v: number) => `${v}€`}
-          tick={{ fontSize: 11, fill: '#9CA3AF' }}
+          tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
           axisLine={false}
           tickLine={false}
         />
@@ -155,25 +139,34 @@ export function BudgetComparisonChart({ items }: BudgetComparisonChartProps): Re
           type="category"
           dataKey="name"
           width={84}
-          tick={{ fontSize: 11, fill: '#6B7280' }}
+          tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
           axisLine={false}
           tickLine={false}
         />
-        <Tooltip content={<CustomTooltip />} cursor={{ fill: '#f9fafb' }} />
+        <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--color-ground)' }} />
         <Legend
           iconType="circle"
           iconSize={8}
-          wrapperStyle={{ fontSize: 12, color: '#6B7280', paddingTop: 8 }}
+          wrapperStyle={{ fontSize: 12, color: 'var(--color-ink-2)', paddingTop: 8 }}
         />
         <Bar
           dataKey="budgeted"
           name="Presupuestado"
-          fill="#0052CC"
+          fill="var(--color-ink-2)"
           radius={[0, 4, 4, 0]}
           maxBarSize={16}
         />
-        <Bar dataKey="spent" name="Gastado" radius={[0, 4, 4, 0]} maxBarSize={16}>
-          <SpentCells data={data} />
+        <Bar
+          dataKey="spent"
+          fill="var(--color-accent)"
+          name="Gastado"
+          radius={[0, 4, 4, 0]}
+          maxBarSize={16}
+        >
+          {/* recharts only finds the cells when they are direct children */}
+          {data.map((entry) => (
+            <Cell key={entry.fullName} fill={barColor(entry.status)} />
+          ))}
         </Bar>
       </BarChart>
     </ResponsiveContainer>

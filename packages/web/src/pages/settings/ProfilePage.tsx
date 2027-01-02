@@ -1,9 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Moon, Palette, Shield, Sun, User } from 'lucide-react';
+import { User } from 'lucide-react';
 import { useState } from 'react';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { updateMe } from '../../api/auth.api';
 import { Button } from '../../components/ui/button';
@@ -24,10 +23,8 @@ import {
   FormMessage,
 } from '../../components/ui/form';
 import { Input } from '../../components/ui/input';
-import { Switch } from '../../components/ui/switch';
 import { TopBar } from '../../components/ui/TopBar';
 import { useAuthStore } from '../../stores/authStore';
-import { useThemeStore } from '../../stores/themeStore';
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -51,11 +48,8 @@ export default function ProfilePage(): React.ReactElement {
   const user = useAuthStore((state) => state.user);
   const setAuth = useAuthStore((state) => state.setAuth);
   const accessToken = useAuthStore((state) => state.accessToken);
-  const theme = useThemeStore((s) => s.theme);
-  const setTheme = useThemeStore((s) => s.setTheme);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [themeSaving, setThemeSaving] = useState(false);
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -64,20 +58,6 @@ export default function ProfilePage(): React.ReactElement {
       baseCurrency: user?.baseCurrency ?? 'EUR',
     },
   });
-
-  async function handleThemeChange(isDark: boolean): Promise<void> {
-    const newTheme: 'light' | 'dark' = isDark ? 'dark' : 'light';
-    setTheme(newTheme);
-    setThemeSaving(true);
-    try {
-      const updated = await updateMe({ preferences: { theme: newTheme } });
-      if (accessToken) setAuth(updated, accessToken);
-    } catch {
-      setTheme(isDark ? 'light' : 'dark');
-    } finally {
-      setThemeSaving(false);
-    }
-  }
 
   async function handleSubmit(values: ProfileFormValues): Promise<void> {
     setError(null);
@@ -95,11 +75,8 @@ export default function ProfilePage(): React.ReactElement {
 
   return (
     <div className="animate-fade-in">
-      <TopBar title="Perfil" subtitle="Cuenta y preferencias" />
-      <div
-        className="px-4 py-6 sm:px-6 lg:px-8 max-w-2xl mx-auto"
-        style={{ paddingTop: 28, paddingBottom: 60 }}
-      >
+      <TopBar title="Tu cuenta" back={{ to: '/settings', label: 'Ajustes' }} />
+      <div className="max-w-3xl px-4 pb-10 lg:px-11">
         {/* Avatar + email summary */}
         <Card className="mb-6">
           <CardContent className="flex items-center gap-4 p-5">
@@ -112,62 +89,6 @@ export default function ProfilePage(): React.ReactElement {
               <p className="font-semibold text-gray-900">{displayName}</p>
               <p className="text-sm text-gray-500">{user?.email}</p>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Appearance */}
-        <Card className="mb-6">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Palette className="h-5 w-5 text-gray-500" aria-hidden="true" />
-              <CardTitle className="text-base">Apariencia</CardTitle>
-            </div>
-            <CardDescription>Elige entre modo claro y modo oscuro.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {theme === 'dark' ? (
-                  <Moon className="h-5 w-5 text-primary-500" aria-hidden="true" />
-                ) : (
-                  <Sun className="h-5 w-5 text-yellow-500" aria-hidden="true" />
-                )}
-                <div>
-                  <p className="text-sm font-medium text-gray-900">
-                    {theme === 'dark' ? 'Modo oscuro' : 'Modo claro'}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {theme === 'dark' ? 'Tema oscuro activado' : 'Tema claro activado'}
-                  </p>
-                </div>
-              </div>
-              <Switch
-                id="dark-mode-toggle"
-                checked={theme === 'dark'}
-                onCheckedChange={handleThemeChange}
-                disabled={themeSaving}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Security shortcut */}
-        <Card className="mb-6">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-gray-500" aria-hidden="true" />
-              <CardTitle className="text-base">Seguridad</CardTitle>
-            </div>
-            <CardDescription>
-              Cambia tu contraseña y gestiona la verificación en dos pasos.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link to="/settings/security">
-              <Button variant="outline" size="sm">
-                Ir a Seguridad
-              </Button>
-            </Link>
           </CardContent>
         </Card>
 

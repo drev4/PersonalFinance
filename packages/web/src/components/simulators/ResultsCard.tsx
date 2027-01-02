@@ -17,7 +17,7 @@ export default function ResultsCard({ metrics, className }: ResultsCardProps): R
   return (
     <div
       className={cn(
-        'grid grid-cols-2 gap-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm',
+        'grid grid-cols-2 gap-4 rounded-xl border border-gray-200 bg-surface p-6 shadow-sm',
         className,
       )}
     >

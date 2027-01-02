@@ -46,7 +46,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         <span
           aria-hidden="true"
           className={cn(
-            'pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-lg ring-0',
+            'pointer-events-none inline-block h-5 w-5 rounded-full bg-surface shadow-lg ring-0',
             'transition-transform duration-200 ease-in-out',
             checked ? 'translate-x-5' : 'translate-x-0',
           )}

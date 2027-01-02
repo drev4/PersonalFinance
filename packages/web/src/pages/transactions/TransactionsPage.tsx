@@ -1,11 +1,8 @@
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import {
-  Plus,
   ChevronLeft,
   ChevronRight,
-  ArrowLeftRight,
   X,
-  Repeat,
   Tag,
   Receipt,
   Download,
@@ -13,13 +10,12 @@ import {
 } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
 import type React from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { TransactionFormDialog } from '../../components/transactions/TransactionFormDialog';
+import { useSearchParams } from 'react-router-dom';
 import { TransactionRow } from '../../components/transactions/TransactionRow';
-import { TransferFormDialog } from '../../components/transactions/TransferFormDialog';
 import { Amount } from '../../components/ui/Amount';
 import { Button } from '../../components/ui/button';
 import { CatChip } from '../../components/ui/CatChip';
+import { Chip } from '../../components/ui/chip';
 import { EmptyState } from '../../components/ui/empty-state';
 import { Input } from '../../components/ui/input';
 import { Pill } from '../../components/ui/Pill';
@@ -117,7 +113,7 @@ function TxDetailPanel({ tx, categories, accounts }: TxDetailPanelProps): React.
       <div
         style={{
           background: 'var(--surface)',
-          border: '0.5px solid var(--hairline)',
+          border: '1px solid var(--hairline)',
           borderRadius: 16,
           marginBottom: 12,
           overflow: 'hidden',
@@ -135,7 +131,7 @@ function TxDetailPanel({ tx, categories, accounts }: TxDetailPanelProps): React.
               display: 'flex',
               justifyContent: 'space-between',
               padding: '12px 16px',
-              borderBottom: i < arr.length - 1 ? '0.5px solid var(--hairline)' : 'none',
+              borderBottom: i < arr.length - 1 ? '1px solid var(--hairline)' : 'none',
             }}
           >
             <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{row.label}</span>
@@ -175,12 +171,10 @@ const DEFAULT_TO = format(endOfMonth(today), 'yyyy-MM-dd');
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function TransactionsPage(): React.ReactElement {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const uncategorized = searchParams.get('sinCategoria') === '1';
 
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [incomeOpen, setIncomeOpen] = useState(false);
-  const [expenseOpen, setExpenseOpen] = useState(false);
-  const [transferOpen, setTransferOpen] = useState(false);
 
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
 
@@ -213,13 +207,19 @@ export default function TransactionsPage(): React.ReactElement {
   // Reset page on filter change
   useEffect(() => {
     setPage(1);
-  }, [from, to, accountId, categoryId, type, selectedTags]);
+  }, [from, to, accountId, categoryId, type, selectedTags, uncategorized]);
+
+  const clearUncategorized = useCallback(
+    () => setSearchParams({}, { replace: true }),
+    [setSearchParams],
+  );
 
   const filters = {
     from,
     to,
     ...(accountId && { accountId }),
     ...(categoryId && { categoryId }),
+    ...(uncategorized && { uncategorized }),
     ...(type && { type: type as 'income' | 'expense' | 'transfer' | 'adjustment' }),
     ...(debouncedSearch && { search: debouncedSearch }),
     ...(selectedTags.length > 0 && { tags: selectedTags }),
@@ -241,8 +241,9 @@ export default function TransactionsPage(): React.ReactElement {
     setType('');
     setSearch('');
     setSelectedTags([]);
+    clearUncategorized();
     setPage(1);
-  }, []);
+  }, [clearUncategorized]);
 
   const hasActiveFilters =
     from !== DEFAULT_FROM ||
@@ -251,6 +252,7 @@ export default function TransactionsPage(): React.ReactElement {
     categoryId !== '' ||
     type !== '' ||
     search !== '' ||
+    uncategorized ||
     selectedTags.length > 0;
 
   const filteredTagOptions = availableTags.filter((t) =>
@@ -277,46 +279,11 @@ export default function TransactionsPage(): React.ReactElement {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <TopBar
-        title="Movimientos"
-        subtitle="Todas las cuentas"
-        action={
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setExpenseOpen(true)}
-              className="gap-1.5 text-red-600 border-red-200 hover:bg-red-50"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Gasto
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setIncomeOpen(true)}
-              className="gap-1.5 text-green-600 border-green-200 hover:bg-green-50"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Ingreso
-            </Button>
-            <Button size="sm" onClick={() => setTransferOpen(true)} className="gap-1.5">
-              <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
-              Transferencia
-            </Button>
-            <Button size="sm" variant="outline" asChild className="gap-1.5">
-              <Link to="/transactions/recurring">
-                <Repeat className="h-4 w-4" aria-hidden="true" />
-                Recurrentes
-              </Link>
-            </Button>
-          </div>
-        }
-      />
+      <TopBar />
 
       <div className="web-tx-grid" style={{ flex: 1, minHeight: 0 }}>
         {/* ── Left: list ── */}
-        <div className="min-w-0 overflow-auto px-4 pb-10 pt-5 sm:px-8">
+        <div className="min-w-0 overflow-auto px-4 pb-10 lg:px-11">
           {/* Segmented control + filter/export buttons */}
           <div
             style={{
@@ -332,7 +299,7 @@ export default function TransactionsPage(): React.ReactElement {
               style={{
                 display: 'flex',
                 background: 'var(--surface)',
-                border: '0.5px solid var(--hairline)',
+                border: '1px solid var(--hairline)',
                 borderRadius: 10,
                 padding: 3,
               }}
@@ -369,8 +336,8 @@ export default function TransactionsPage(): React.ReactElement {
                   alignItems: 'center',
                   gap: 6,
                   padding: '7px 12px',
-                  background: hasActiveFilters ? 'rgba(196,255,61,0.10)' : 'var(--surface)',
-                  border: `0.5px solid ${hasActiveFilters ? 'var(--accent)' : 'var(--hairline)'}`,
+                  background: hasActiveFilters ? 'var(--color-accent-soft)' : 'var(--surface)',
+                  border: `1px solid ${hasActiveFilters ? 'var(--accent)' : 'var(--hairline)'}`,
                   borderRadius: 10,
                   fontSize: 12,
                   fontWeight: 500,
@@ -387,7 +354,7 @@ export default function TransactionsPage(): React.ReactElement {
                       height: 16,
                       borderRadius: '50%',
                       background: 'var(--accent)',
-                      color: '#0A0A0A',
+                      color: 'var(--color-on-accent)',
                       fontSize: 10,
                       fontWeight: 700,
                       display: 'flex',
@@ -409,7 +376,7 @@ export default function TransactionsPage(): React.ReactElement {
                   gap: 6,
                   padding: '7px 12px',
                   background: 'var(--surface)',
-                  border: '0.5px solid var(--hairline)',
+                  border: '1px solid var(--hairline)',
                   borderRadius: 10,
                   fontSize: 12,
                   fontWeight: 500,
@@ -423,6 +390,14 @@ export default function TransactionsPage(): React.ReactElement {
             </div>
           </div>
 
+          {uncategorized && (
+            <Chip active className="mb-4 gap-2" onClick={clearUncategorized}>
+              Sin categoría
+              <X size={16} aria-hidden="true" />
+              <span className="sr-only">Quitar filtro</span>
+            </Chip>
+          )}
+
           {exportCsv.isError && (
             <p className="mb-4 text-sm text-red-600" role="alert">
               {exportCsv.error.message}
@@ -434,7 +409,7 @@ export default function TransactionsPage(): React.ReactElement {
             <div
               style={{
                 background: 'var(--surface)',
-                border: '0.5px solid var(--hairline)',
+                border: '1px solid var(--hairline)',
                 borderRadius: 16,
                 padding: '16px',
                 marginBottom: 16,
@@ -520,7 +495,7 @@ export default function TransactionsPage(): React.ReactElement {
                   <div className="relative">
                     <button
                       type="button"
-                      className="flex h-9 w-full items-center gap-2 rounded-md border border-gray-300 bg-white px-3 text-sm text-left hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                      className="flex h-9 w-full items-center gap-2 rounded-md border border-gray-300 bg-surface px-3 text-sm text-left hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                       onClick={() => {
                         setTagsOpen((v) => !v);
                         setTagSearch('');
@@ -559,7 +534,7 @@ export default function TransactionsPage(): React.ReactElement {
                           onClick={() => setTagsOpen(false)}
                           aria-hidden="true"
                         />
-                        <div className="absolute left-0 top-10 z-20 w-64 rounded-lg border border-gray-200 bg-white shadow-lg">
+                        <div className="absolute left-0 top-10 z-20 w-64 rounded-lg border border-gray-200 bg-surface shadow-lg">
                           <div className="p-2">
                             <Input
                               type="text"
@@ -591,7 +566,9 @@ export default function TransactionsPage(): React.ReactElement {
                                       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${active ? 'border-primary-500 bg-primary-500' : 'border-gray-300'}`}
                                     >
                                       {active && (
-                                        <span className="text-white text-xs leading-none">✓</span>
+                                        <span className="text-on-accent text-xs leading-none">
+                                          ✓
+                                        </span>
                                       )}
                                     </span>
                                     {tag}
@@ -628,7 +605,7 @@ export default function TransactionsPage(): React.ReactElement {
           <div
             style={{
               background: 'var(--surface)',
-              border: '0.5px solid var(--hairline)',
+              border: '1px solid var(--hairline)',
               borderRadius: 16,
               overflow: 'hidden',
             }}
@@ -736,11 +713,6 @@ export default function TransactionsPage(): React.ReactElement {
           )}
         </aside>
       </div>
-
-      {/* Dialogs */}
-      <TransactionFormDialog type="income" open={incomeOpen} onOpenChange={setIncomeOpen} />
-      <TransactionFormDialog type="expense" open={expenseOpen} onOpenChange={setExpenseOpen} />
-      <TransferFormDialog open={transferOpen} onOpenChange={setTransferOpen} />
     </div>
   );
 }

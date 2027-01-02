@@ -23,7 +23,7 @@ function AccountDetailSkeleton(): React.ReactElement {
     <div className="p-6">
       <div className="mx-auto max-w-4xl">
         <Skeleton className="mb-6 h-8 w-48" />
-        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-6">
+        <div className="mb-6 rounded-xl border border-gray-200 bg-surface p-6">
           <div className="flex items-center gap-4 mb-4">
             <Skeleton className="h-14 w-14 rounded-xl" />
             <div className="space-y-2">
@@ -84,7 +84,7 @@ export default function AccountDetailPage(): React.ReactElement {
         </button>
 
         {/* Account header card */}
-        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-6">
+        <div className="mb-6 rounded-xl border border-gray-200 bg-surface p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <div className="flex items-center gap-3 mb-1">
@@ -129,7 +129,7 @@ export default function AccountDetailPage(): React.ReactElement {
         </div>
 
         {/* Recent transactions */}
-        <div className="rounded-xl border border-gray-200 bg-white">
+        <div className="rounded-xl border border-gray-200 bg-surface">
           <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
             <h2 className="font-semibold text-gray-900">Últimas transacciones</h2>
             <Link

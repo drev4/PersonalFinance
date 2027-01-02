@@ -34,11 +34,7 @@ export const simulatorKeys = {
 
 // ─── Calculators — use mutations so they fire on demand ───────────────────────
 
-export function useCalculateMortgage(): UseMutationResult<
-  MortgageResult,
-  Error,
-  MortgageInputs
-> {
+export function useCalculateMortgage(): UseMutationResult<MortgageResult, Error, MortgageInputs> {
   return useMutation({
     mutationFn: calculateMortgage,
   });

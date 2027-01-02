@@ -21,6 +21,7 @@ import type {
   CashflowData,
 } from '../types/api';
 import { accountKeys } from './useAccounts';
+import { budgetKeys } from './useBudgets';
 import { dashboardKeys } from './useDashboard';
 import { holdingKeys } from './useHoldings';
 
@@ -59,6 +60,7 @@ export function useCreateTransaction(): UseMutationResult<
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
       void queryClient.invalidateQueries({ queryKey: holdingKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
     },
   });
 }
@@ -76,6 +78,7 @@ export function useCreateTransfer(): UseMutationResult<
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
       void queryClient.invalidateQueries({ queryKey: holdingKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
     },
   });
 }
@@ -93,6 +96,7 @@ export function useUpdateTransaction(): UseMutationResult<
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
       void queryClient.invalidateQueries({ queryKey: holdingKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
     },
   });
 }
@@ -106,6 +110,7 @@ export function useDeleteTransaction(): UseMutationResult<void, Error, string> {
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
       void queryClient.invalidateQueries({ queryKey: holdingKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
     },
   });
 }

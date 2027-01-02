@@ -23,6 +23,7 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Switch } from '../../components/ui/switch';
+import { TopBar } from '../../components/ui/TopBar';
 import { useCategories } from '../../hooks/useCategories';
 import {
   useCategoryRules,
@@ -66,7 +67,7 @@ function KeywordInput({ keywords, onChange }: KeywordInputProps): React.ReactEle
 
   return (
     <div
-      className="flex min-h-10 flex-wrap gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 cursor-text focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2"
+      className="flex min-h-10 flex-wrap gap-1.5 rounded-md border border-gray-300 bg-surface px-3 py-2 cursor-text focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2"
       onClick={() => inputRef.current?.focus()}
     >
       {keywords.map((kw) => (
@@ -272,7 +273,7 @@ function RuleRow({ rule, category, onEdit }: RuleRowProps): React.ReactElement {
 
   return (
     <>
-      <div className="flex items-start gap-4 rounded-lg border border-gray-100 bg-white p-4 shadow-sm">
+      <div className="flex items-start gap-4 rounded-lg border border-gray-100 bg-surface p-4 shadow-sm">
         {/* Category dot + name */}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex items-center gap-2">
@@ -388,104 +389,100 @@ export default function CategoryRulesPage(): React.ReactElement {
   const inactiveRules = (rules ?? []).filter((r) => !r.isActive);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-100">
-            <Tag className="h-5 w-5 text-primary-600" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">Reglas de categorización</h1>
-            <p className="text-sm text-gray-500">
-              Asigna categorías automáticamente según la descripción de las transacciones.
-            </p>
-          </div>
-        </div>
-        <Button onClick={openCreate} className="shrink-0 gap-2">
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Nueva regla
-        </Button>
-      </div>
-
-      {/* Loading state */}
-      {isLoading && (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-20 w-full rounded-lg" />
-          ))}
-        </div>
-      )}
-
-      {/* Empty state */}
-      {!isLoading && (rules ?? []).length === 0 && (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <Tag className="h-10 w-10 text-gray-300" aria-hidden="true" />
-            <div>
-              <p className="font-medium text-gray-700">Sin reglas configuradas</p>
-              <p className="mt-1 text-sm text-gray-400">
-                Crea una regla para categorizar transacciones automáticamente.
-              </p>
-            </div>
-            <Button onClick={openCreate} className="mt-2 gap-2">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Crear primera regla
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Active rules */}
-      {!isLoading && activeRules.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-              Activas ({activeRules.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {activeRules.map((rule) => (
-              <RuleRow
-                key={rule._id}
-                rule={rule}
-                category={categoryMap.get(rule.categoryId)}
-                onEdit={openEdit}
-              />
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Inactive rules */}
-      {!isLoading && inactiveRules.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-              Inactivas ({inactiveRules.length})
-            </CardTitle>
-            <CardDescription>Estas reglas no se aplican al importar transacciones.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {inactiveRules.map((rule) => (
-              <RuleRow
-                key={rule._id}
-                rule={rule}
-                category={categoryMap.get(rule.categoryId)}
-                onEdit={openEdit}
-              />
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Form dialog */}
-      <RuleFormDialog
-        open={dialogOpen}
-        rule={editingRule}
-        categories={categories ?? []}
-        onClose={handleClose}
+    <div className="animate-fade-in">
+      <TopBar
+        title="Categorías automáticas"
+        subtitle="Asigna una categoría según la descripción del movimiento"
+        back={{ to: '/settings', label: 'Ajustes' }}
+        action={
+          <Button variant="outline" onClick={openCreate}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nueva regla
+          </Button>
+        }
       />
+      <div className="space-y-6 px-4 pb-10 lg:px-11 max-w-4xl">
+        {/* Loading state */}
+        {isLoading && (
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-20 w-full rounded-lg" />
+            ))}
+          </div>
+        )}
+
+        {/* Empty state */}
+        {!isLoading && (rules ?? []).length === 0 && (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+              <Tag className="h-10 w-10 text-gray-300" aria-hidden="true" />
+              <div>
+                <p className="font-medium text-gray-700">Sin reglas configuradas</p>
+                <p className="mt-1 text-sm text-gray-400">
+                  Crea una regla para categorizar transacciones automáticamente.
+                </p>
+              </div>
+              <Button onClick={openCreate} className="mt-2 gap-2">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Crear primera regla
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Active rules */}
+        {!isLoading && activeRules.length > 0 && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+                Activas ({activeRules.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {activeRules.map((rule) => (
+                <RuleRow
+                  key={rule._id}
+                  rule={rule}
+                  category={categoryMap.get(rule.categoryId)}
+                  onEdit={openEdit}
+                />
+              ))}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Inactive rules */}
+        {!isLoading && inactiveRules.length > 0 && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+                Inactivas ({inactiveRules.length})
+              </CardTitle>
+              <CardDescription>
+                Estas reglas no se aplican al importar transacciones.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {inactiveRules.map((rule) => (
+                <RuleRow
+                  key={rule._id}
+                  rule={rule}
+                  category={categoryMap.get(rule.categoryId)}
+                  onEdit={openEdit}
+                />
+              ))}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Form dialog */}
+        <RuleFormDialog
+          open={dialogOpen}
+          rule={editingRule}
+          categories={categories ?? []}
+          onClose={handleClose}
+        />
+      </div>
     </div>
   );
 }

@@ -14,8 +14,7 @@ const STALE_TIME = 1000 * 30; // 30 segundos
 export const integrationKeys = {
   all: ['integrations'] as const,
   lists: () => [...integrationKeys.all, 'list'] as const,
-  status: (provider: IntegrationProvider) =>
-    [...integrationKeys.all, 'status', provider] as const,
+  status: (provider: IntegrationProvider) => [...integrationKeys.all, 'status', provider] as const,
 };
 
 export function useIntegrations(): UseQueryResult<IntegrationStatus[]> {
@@ -33,8 +32,7 @@ export function useIntegrationStatus(
     queryKey: integrationKeys.status(provider),
     queryFn: () => getIntegrationStatus(provider),
     staleTime: STALE_TIME,
-    refetchInterval: (query) =>
-      query.state.data?.lastSyncStatus === 'pending' ? 3000 : false,
+    refetchInterval: (query) => (query.state.data?.lastSyncStatus === 'pending' ? 3000 : false),
   });
 }
 
@@ -52,11 +50,7 @@ export function useConnectBinance(): UseMutationResult<
   });
 }
 
-export function useTriggerSync(): UseMutationResult<
-  { jobId: string },
-  Error,
-  IntegrationProvider
-> {
+export function useTriggerSync(): UseMutationResult<{ jobId: string }, Error, IntegrationProvider> {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: triggerSync,
@@ -67,11 +61,7 @@ export function useTriggerSync(): UseMutationResult<
   });
 }
 
-export function useDisconnectIntegration(): UseMutationResult<
-  void,
-  Error,
-  IntegrationProvider
-> {
+export function useDisconnectIntegration(): UseMutationResult<void, Error, IntegrationProvider> {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: disconnectIntegration,

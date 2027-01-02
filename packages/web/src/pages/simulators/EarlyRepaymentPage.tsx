@@ -56,7 +56,7 @@ function formatEurAxis(value: number): string {
 
 function EmptyResults(): React.ReactElement {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white py-16 text-center shadow-sm">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-surface py-16 text-center shadow-sm">
       <p className="text-sm text-gray-400">
         Rellena el formulario y pulsa &quot;Calcular&quot; para ver el ahorro potencial.
       </p>
@@ -120,7 +120,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
 
       {/* Side-by-side comparison */}
       <div className="grid grid-cols-2 gap-4">
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <div className="rounded-xl border border-gray-200 bg-surface p-4 shadow-sm">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
             Situación actual
           </p>
@@ -176,15 +176,19 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
       </div>
 
       {/* Bar chart comparison */}
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="rounded-xl border border-gray-200 bg-surface p-4 shadow-sm">
         <h3 className="mb-3 text-sm font-semibold text-gray-900">Comparativa visual</h3>
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
-            <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
+            <XAxis
+              dataKey="name"
+              tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
+              tickLine={false}
+            />
             <YAxis
               tickFormatter={formatEurAxis}
-              tick={{ fontSize: 11, fill: '#9ca3af' }}
+              tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
               tickLine={false}
               axisLine={false}
               width={60}
@@ -194,8 +198,8 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
               contentStyle={{ fontSize: 12, borderRadius: 8 }}
             />
             <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
-            <Bar dataKey="Actual" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="Nuevo" fill="#16a34a" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="Actual" fill="var(--color-ink-2)" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="Nuevo" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>

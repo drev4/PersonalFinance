@@ -117,7 +117,7 @@ export default function RegisterPage(): React.ReactElement {
         {/* Logo y titulo */}
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-600 shadow-lg">
-            <TrendingUp className="h-8 w-8 text-white" aria-hidden="true" />
+            <TrendingUp className="h-8 w-8 text-on-accent" aria-hidden="true" />
           </div>
           <h1 className="text-3xl font-bold text-gray-900">Finanzas App</h1>
           <p className="mt-1 text-sm text-gray-500">Crea tu cuenta gratuita</p>

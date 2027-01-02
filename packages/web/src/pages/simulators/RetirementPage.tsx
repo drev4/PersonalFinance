@@ -84,7 +84,7 @@ function buildChartData(projection: YearlyProjection[], requiredNestEgg: number)
 
 function EmptyResults(): React.ReactElement {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white py-16 text-center shadow-sm">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-surface py-16 text-center shadow-sm">
       <p className="text-sm text-gray-400">
         Rellena el formulario y pulsa &quot;Calcular&quot; para ver tu planificación.
       </p>
@@ -166,7 +166,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
       <ResultsCard metrics={metrics} />
 
       {/* Breakdown */}
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="rounded-xl border border-gray-200 bg-surface p-4 shadow-sm">
         <h3 className="mb-3 text-sm font-semibold text-gray-900">Desglose</h3>
         <div className="space-y-2 text-sm text-gray-600">
           <p>
@@ -191,28 +191,28 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
 
       {/* Line chart */}
       {result.annualProjection.length > 0 && (
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <div className="rounded-xl border border-gray-200 bg-surface p-4 shadow-sm">
           <h3 className="mb-3 text-sm font-semibold text-gray-900">
             Proyección del capital acumulado
           </h3>
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" />
               <XAxis
                 dataKey="ano"
-                tick={{ fontSize: 11, fill: '#9ca3af' }}
+                tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
                 tickLine={false}
                 label={{
                   value: 'Año',
                   position: 'insideBottom',
                   offset: -2,
                   fontSize: 11,
-                  fill: '#9ca3af',
+                  fill: 'var(--color-ink-2)',
                 }}
               />
               <YAxis
                 tickFormatter={formatEurAxis}
-                tick={{ fontSize: 11, fill: '#9ca3af' }}
+                tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
                 tickLine={false}
                 axisLine={false}
                 width={64}
@@ -227,7 +227,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
                 type="monotone"
                 dataKey="capitalAcumulado"
                 name="Capital acumulado"
-                stroke="#2563eb"
+                stroke="var(--color-ink)"
                 strokeWidth={2}
                 dot={false}
               />
@@ -235,7 +235,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
                 type="monotone"
                 dataKey="capitalNecesario"
                 name="Capital necesario"
-                stroke="#dc2626"
+                stroke="var(--color-accent)"
                 strokeWidth={2}
                 strokeDasharray="5 3"
                 dot={false}

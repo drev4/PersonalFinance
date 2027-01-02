@@ -4,6 +4,7 @@ import type React from 'react';
 import BinanceConnectDialog from '../../components/integrations/BinanceConnectDialog';
 import DisconnectConfirmDialog from '../../components/integrations/DisconnectConfirmDialog';
 import IntegrationCard from '../../components/integrations/IntegrationCard';
+import { TopBar } from '../../components/ui/TopBar';
 import {
   useIntegrations,
   useTriggerSync,
@@ -47,7 +48,7 @@ const PROVIDERS: ProviderMeta[] = [
     provider: null,
     name: 'Interactive Brokers',
     description: 'Integra tu broker de acciones global',
-    icon: <BarChart3 className="h-5 w-5 text-indigo-500" aria-hidden="true" />,
+    icon: <BarChart3 className="h-5 w-5 text-accent" aria-hidden="true" />,
     comingSoon: true,
   },
 ];
@@ -79,81 +80,80 @@ export default function IntegrationsPage(): React.ReactElement {
   }
 
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-8 max-w-4xl mx-auto">
-      {/* Page header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Integraciones</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Conecta tus exchanges y brokers para sincronizar tu portfolio automáticamente.
-        </p>
+    <div className="animate-fade-in">
+      <TopBar
+        title="Conexiones"
+        subtitle="Trae tus inversiones desde otros servicios"
+        back={{ to: '/settings', label: 'Ajustes' }}
+      />
+      <div className="px-4 pb-10 lg:px-11 max-w-5xl">
+        {/* Error state */}
+        {isError && (
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            No se pudo cargar el estado de las integraciones. Recarga la página para reintentar.
+          </div>
+        )}
+
+        {/* Loading skeleton */}
+        {isLoading && (
+          <div
+            className="grid gap-4 sm:grid-cols-2"
+            aria-label="Cargando integraciones"
+            aria-busy="true"
+          >
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="h-36 animate-pulse rounded-xl border border-gray-200 bg-gray-100"
+                aria-hidden="true"
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Integration cards grid */}
+        {!isLoading && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {PROVIDERS.map(({ provider, name, description, icon, comingSoon }) => (
+              <IntegrationCard
+                key={name}
+                name={name}
+                description={description}
+                icon={icon}
+                comingSoon={comingSoon}
+                status={provider ? getStatus(provider) : undefined}
+                onConnect={provider === 'binance' ? () => setBinanceDialogOpen(true) : undefined}
+                onSync={provider ? () => handleSync(provider) : undefined}
+                onDisconnect={provider ? () => setDisconnectProvider(provider) : undefined}
+                isSyncPending={
+                  provider ? syncMutation.isPending && syncMutation.variables === provider : false
+                }
+                isDisconnectPending={
+                  provider
+                    ? disconnectMutation.isPending && disconnectMutation.variables === provider
+                    : false
+                }
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Binance connect dialog */}
+        <BinanceConnectDialog open={binanceDialogOpen} onOpenChange={setBinanceDialogOpen} />
+
+        {/* Disconnect confirm dialog */}
+        {disconnectProvider && (
+          <DisconnectConfirmDialog
+            open={disconnectProvider !== null}
+            onOpenChange={(open) => {
+              if (!open) setDisconnectProvider(null);
+            }}
+            provider={disconnectProvider}
+            isPending={disconnectMutation.isPending}
+            onConfirm={handleDisconnectConfirm}
+          />
+        )}
       </div>
-
-      {/* Error state */}
-      {isError && (
-        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          No se pudo cargar el estado de las integraciones. Recarga la página para reintentar.
-        </div>
-      )}
-
-      {/* Loading skeleton */}
-      {isLoading && (
-        <div
-          className="grid gap-4 sm:grid-cols-2"
-          aria-label="Cargando integraciones"
-          aria-busy="true"
-        >
-          {[1, 2, 3, 4].map((n) => (
-            <div
-              key={n}
-              className="h-36 animate-pulse rounded-xl border border-gray-200 bg-gray-100"
-              aria-hidden="true"
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Integration cards grid */}
-      {!isLoading && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {PROVIDERS.map(({ provider, name, description, icon, comingSoon }) => (
-            <IntegrationCard
-              key={name}
-              name={name}
-              description={description}
-              icon={icon}
-              comingSoon={comingSoon}
-              status={provider ? getStatus(provider) : undefined}
-              onConnect={provider === 'binance' ? () => setBinanceDialogOpen(true) : undefined}
-              onSync={provider ? () => handleSync(provider) : undefined}
-              onDisconnect={provider ? () => setDisconnectProvider(provider) : undefined}
-              isSyncPending={
-                provider ? syncMutation.isPending && syncMutation.variables === provider : false
-              }
-              isDisconnectPending={
-                provider
-                  ? disconnectMutation.isPending && disconnectMutation.variables === provider
-                  : false
-              }
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Binance connect dialog */}
-      <BinanceConnectDialog open={binanceDialogOpen} onOpenChange={setBinanceDialogOpen} />
-
-      {/* Disconnect confirm dialog */}
-      {disconnectProvider && (
-        <DisconnectConfirmDialog
-          open={disconnectProvider !== null}
-          onOpenChange={(open) => {
-            if (!open) setDisconnectProvider(null);
-          }}
-          provider={disconnectProvider}
-          isPending={disconnectMutation.isPending}
-          onConfirm={handleDisconnectConfirm}
-        />
-      )}
     </div>
   );
 }

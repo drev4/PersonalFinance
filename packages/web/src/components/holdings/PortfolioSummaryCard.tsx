@@ -65,7 +65,7 @@ function CustomTooltip({ active, payload }: CustomTooltipProps): React.ReactElem
   if (!active || !payload || payload.length === 0) return null;
   const entry = payload[0]!;
   return (
-    <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-md text-sm">
+    <div className="rounded-lg border border-gray-200 bg-surface px-3 py-2 shadow-md text-sm">
       <div className="flex items-center gap-2">
         <div
           className="h-2.5 w-2.5 rounded-full"

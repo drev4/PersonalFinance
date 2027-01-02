@@ -19,20 +19,23 @@ export function Amount({
   className,
 }: AmountProps): React.ReactElement {
   const cents = Math.abs(value ?? 0);
-  const int = value === undefined ? '—' : Math.trunc(cents / 100).toLocaleString('es-ES');
+  const int =
+    value === undefined
+      ? '—'
+      : Math.trunc(cents / 100).toLocaleString('es-ES', { useGrouping: true });
   const dec = String(cents % 100).padStart(2, '0');
   const prefix = (value ?? 0) < 0 ? '−' : sign && (value ?? 0) > 0 ? '+' : '';
 
   return (
     <span
       className={cn(
-        'font-mono tabular-nums inline-flex items-baseline leading-none tracking-tight',
+        'tabular-nums inline-flex items-baseline leading-none tracking-tight',
         className,
       )}
       style={{
         fontSize: size,
-        fontWeight: 500,
-        letterSpacing: '-0.04em',
+        fontWeight: 600,
+        letterSpacing: '-0.02em',
         color: color ?? 'var(--text)',
       }}
     >

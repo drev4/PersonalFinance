@@ -26,7 +26,7 @@ function AccountsSkeleton(): React.ReactElement {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="rounded-xl border border-gray-200 bg-white p-5">
+        <div key={i} className="rounded-xl border border-gray-200 bg-surface p-5">
           <div className="mb-4 flex items-start gap-3">
             <Skeleton className="h-10 w-10 rounded-lg" />
             <div className="flex-1 space-y-2">
@@ -45,7 +45,7 @@ function AccountsSkeleton(): React.ReactElement {
 
 function NetWorthSkeleton(): React.ReactElement {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-6 mb-6">
+    <div className="rounded-xl border border-gray-200 bg-surface p-6 mb-6">
       <Skeleton className="h-4 w-32 mb-2" />
       <Skeleton className="h-10 w-48 mb-4" />
       <div className="grid grid-cols-2 gap-4">
@@ -82,17 +82,15 @@ export default function AccountsPage(): React.ReactElement {
   return (
     <div className="animate-fade-in">
       <TopBar
-        title="Mis cuentas"
-        subtitle="Gestiona todas tus cuentas financieras"
         action={
-          <Button onClick={() => setCreateOpen(true)} className="gap-2">
+          <Button variant="outline" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             Nueva cuenta
           </Button>
         }
       />
-      <div className="p-6">
-        <div className="mx-auto max-w-6xl">
+      <div className="px-4 pb-10 lg:px-11">
+        <div>
           {/* Net worth summary */}
           {netWorthLoading ? (
             <NetWorthSkeleton />

@@ -107,7 +107,7 @@ function ScenariosTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div className="overflow-x-auto rounded-xl border border-gray-200 bg-surface shadow-sm">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-gray-100 bg-gray-50">
@@ -182,7 +182,7 @@ function AnnualProjectionTable({
   const rows = expanded ? projection : projection.slice(0, 10);
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div className="rounded-xl border border-gray-200 bg-surface shadow-sm">
       <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
         <h3 className="text-sm font-semibold text-gray-900">Proyección anual</h3>
         <button
@@ -252,7 +252,7 @@ function AnnualProjectionTable({
 
 function EmptyResults(): React.ReactElement {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white py-16 text-center shadow-sm">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-surface py-16 text-center shadow-sm">
       <p className="text-sm text-gray-400">
         Rellena el formulario y pulsa &quot;Calcular&quot; para ver la proyección.
       </p>
@@ -292,36 +292,36 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
       <ResultsCard metrics={metrics} />
 
       {/* Stacked area chart */}
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="rounded-xl border border-gray-200 bg-surface p-4 shadow-sm">
         <h3 className="mb-3 text-sm font-semibold text-gray-900">Evolución del patrimonio</h3>
         <ResponsiveContainer width="100%" height={240}>
           <ComposedChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="gradAportado" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#2563eb" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#2563eb" stopOpacity={0.05} />
+                <stop offset="5%" stopColor="var(--color-ink)" stopOpacity={0.4} />
+                <stop offset="95%" stopColor="var(--color-ink)" stopOpacity={0.05} />
               </linearGradient>
               <linearGradient id="gradRendimientos" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#16a34a" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#16a34a" stopOpacity={0.05} />
+                <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.4} />
+                <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0.05} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" />
             <XAxis
               dataKey="ano"
-              tick={{ fontSize: 11, fill: '#9ca3af' }}
+              tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
               tickLine={false}
               label={{
                 value: 'Año',
                 position: 'insideBottom',
                 offset: -2,
                 fontSize: 11,
-                fill: '#9ca3af',
+                fill: 'var(--color-ink-2)',
               }}
             />
             <YAxis
               tickFormatter={formatEurAxis}
-              tick={{ fontSize: 11, fill: '#9ca3af' }}
+              tick={{ fontSize: 11, fill: 'var(--color-ink-2)' }}
               tickLine={false}
               axisLine={false}
               width={60}
@@ -337,7 +337,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
               dataKey="aportado"
               name="Aportado"
               stackId="1"
-              stroke="#2563eb"
+              stroke="var(--color-ink)"
               fill="url(#gradAportado)"
               strokeWidth={2}
             />
@@ -346,7 +346,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
               dataKey="rendimientos"
               name="Rendimientos"
               stackId="1"
-              stroke="#16a34a"
+              stroke="var(--color-accent)"
               fill="url(#gradRendimientos)"
               strokeWidth={2}
             />
@@ -355,7 +355,7 @@ function Results({ result, inputs }: ResultsProps): React.ReactElement {
                 type="monotone"
                 dataKey="valorReal"
                 name="Valor real"
-                stroke="#ea580c"
+                stroke="var(--color-warn)"
                 strokeWidth={2}
                 strokeDasharray="4 2"
                 dot={false}

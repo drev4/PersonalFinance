@@ -711,6 +711,43 @@ describe('getTransactions() — filters', () => {
     expect(result.data[0]!.accountId.toHexString()).toBe(accountId);
   });
 
+  it('filters the income and expenses without a category', async () => {
+    const [from, to] = [await makeAccount(), await makeAccount()];
+    const base = {
+      userId: FAKE_USER_ID,
+      accountId: from._id.toHexString(),
+      currency: 'EUR',
+      date: new Date('2024-05-01'),
+    };
+    await createTransaction(FAKE_USER_ID, {
+      ...base,
+      type: 'expense',
+      amount: 100,
+      description: 'Classified',
+      categoryId: new mongoose.Types.ObjectId().toHexString(),
+    });
+    await createTransaction(FAKE_USER_ID, {
+      ...base,
+      type: 'expense',
+      amount: 200,
+      description: 'Unclassified',
+    });
+    // Transfers never have a category, so there is nothing to review in them
+    await createTransfer(FAKE_USER_ID, {
+      fromAccountId: from._id.toHexString(),
+      toAccountId: to._id.toHexString(),
+      amount: 300,
+      date: base.date,
+      description: 'Transfer',
+    });
+
+    const result = await getTransactions(FAKE_USER_ID, {
+      uncategorized: true,
+      from: new Date('2024-05-01'),
+    });
+    expect(result.data.map((tx) => tx.description)).toEqual(['Unclassified']);
+  });
+
   it('paginates correctly', async () => {
     for (let i = 0; i < 5; i++) {
       await createTx({ description: `Transaction ${i}` });

@@ -50,7 +50,7 @@ function AnalyticsSection(): React.ReactElement {
       <div
         style={{
           background: 'var(--surface)',
-          border: '0.5px solid var(--hairline)',
+          border: '1px solid var(--hairline)',
           borderRadius: 24,
           padding: 28,
         }}
@@ -67,7 +67,7 @@ function AnalyticsSection(): React.ReactElement {
       <div
         style={{
           background: 'var(--surface)',
-          border: '0.5px solid var(--hairline)',
+          border: '1px solid var(--hairline)',
           borderRadius: 24,
           padding: 28,
         }}
@@ -150,8 +150,8 @@ export default function ReportsPage(): React.ReactElement {
 
   return (
     <div className="animate-fade-in">
-      <TopBar title="Estadísticas" subtitle="Descarga informes y exporta tus datos financieros" />
-      <div style={{ padding: '28px 40px 60px' }}>
+      <TopBar />
+      <div className="px-4 pb-10 lg:px-11">
         <div className="space-y-8">
           {/* Analytics */}
           <section aria-label="Análisis del mes">

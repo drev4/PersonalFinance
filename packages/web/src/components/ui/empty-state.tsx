@@ -25,7 +25,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-white px-6 py-16 text-center',
+        'flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-surface px-6 py-16 text-center',
         className,
       )}
       role="status"

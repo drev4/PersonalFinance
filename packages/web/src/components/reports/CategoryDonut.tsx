@@ -54,7 +54,7 @@ export function CategoryDonut({ items, total, currency }: CategoryDonutProps): R
               fontSize: 18,
               fontWeight: 600,
               color: 'var(--text)',
-              fontFamily: 'Geist Mono, monospace',
+              fontVariantNumeric: 'tabular-nums',
             }}
           >
             {formatCurrency(total, currency)}

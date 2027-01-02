@@ -31,6 +31,7 @@ const TransactionsPage = lazy(() => import('./pages/transactions/TransactionsPag
 const BudgetsPage = lazy(() => import('./pages/budgets/BudgetsPage'));
 const GoalsPage = lazy(() => import('./pages/goals/GoalsPage'));
 const HoldingsPage = lazy(() => import('./pages/holdings/HoldingsPage'));
+const SettingsPage = lazy(() => import('./pages/settings/SettingsPage'));
 const IntegrationsPage = lazy(() => import('./pages/settings/IntegrationsPage'));
 const ProfilePage = lazy(() => import('./pages/settings/ProfilePage'));
 const SecurityPage = lazy(() => import('./pages/settings/SecurityPage'));
@@ -59,16 +60,19 @@ function ThemeSync(): null {
   const serverTheme = useAuthStore((s) => s.user?.preferences?.theme);
 
   useEffect(() => {
-    if (serverTheme) setTheme(serverTheme);
+    // "Like the system" is this browser's own choice: the account cannot store it
+    if (serverTheme && useThemeStore.getState().theme !== 'system') setTheme(serverTheme);
   }, [serverTheme, setTheme]);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    const system = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = (): void => {
+      const isDark = theme === 'dark' || (theme === 'system' && system.matches);
+      document.documentElement.classList.toggle('dark', isDark);
+    };
+    apply();
+    system.addEventListener('change', apply);
+    return () => system.removeEventListener('change', apply);
   }, [theme]);
 
   return null;
@@ -77,11 +81,11 @@ function ThemeSync(): null {
 function PageLoader(): React.ReactElement {
   return (
     <div
-      className="flex min-h-screen items-center justify-center bg-gray-50"
+      className="flex min-h-screen items-center justify-center bg-ground"
       aria-label="Cargando página"
       role="status"
     >
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-600 border-t-transparent" />
+      <div className="h-8 w-8 animate-spin rounded-full border-4 border-accent border-t-transparent" />
     </div>
   );
 }
@@ -116,6 +120,7 @@ const router = createBrowserRouter(
             <Route path="/budgets" element={<BudgetsPage />} />
             <Route path="/goals" element={<GoalsPage />} />
             <Route path="/holdings" element={<HoldingsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/settings/integrations" element={<IntegrationsPage />} />
             <Route path="/settings/profile" element={<ProfilePage />} />
             <Route path="/settings/security" element={<SecurityPage />} />

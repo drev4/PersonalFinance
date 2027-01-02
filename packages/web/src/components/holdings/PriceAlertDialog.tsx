@@ -34,7 +34,7 @@ function AlertRow({ alert, currency, holdingId }: AlertRowProps): React.ReactEle
     <div
       className={cn(
         'flex items-center justify-between rounded-lg border px-3 py-2.5 text-sm',
-        alert.isActive ? 'border-gray-200 bg-white' : 'border-gray-100 bg-gray-50 opacity-60',
+        alert.isActive ? 'border-gray-200 bg-surface' : 'border-gray-100 bg-gray-50 opacity-60',
       )}
     >
       <div className="flex items-center gap-2 min-w-0">
@@ -133,7 +133,7 @@ function CreateForm({ holding, onCreated }: CreateFormProps): React.ReactElement
                 ? c === 'above'
                   ? 'border-green-600 bg-green-50 text-green-700'
                   : 'border-red-600 bg-red-50 text-red-700'
-                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50',
+                : 'border-gray-200 bg-surface text-gray-600 hover:bg-gray-50',
             )}
           >
             {c === 'above' ? '↑ Por encima de' : '↓ Por debajo de'}

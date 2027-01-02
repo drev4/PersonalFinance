@@ -139,7 +139,7 @@ export function TransactionRow({
                   aria-hidden="true"
                 />
                 <div
-                  className="absolute right-0 top-8 z-20 min-w-[140px] rounded-lg border border-gray-200 bg-white shadow-lg"
+                  className="absolute right-0 top-8 z-20 min-w-[140px] rounded-lg border border-gray-200 bg-surface shadow-lg"
                   role="menu"
                 >
                   {transaction.type !== 'transfer' && transaction.type !== 'adjustment' && (

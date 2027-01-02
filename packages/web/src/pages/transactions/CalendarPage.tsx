@@ -14,12 +14,14 @@ import {
   subMonths,
 } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CalendarDays, ChevronLeft, ChevronRight, RepeatIcon, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RepeatIcon, X } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import type React from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
 import { Skeleton } from '../../components/ui/skeleton';
+import { TopBar } from '../../components/ui/TopBar';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCategories } from '../../hooks/useCategories';
 import { useUpcomingRecurring } from '../../hooks/useDashboard';
@@ -35,15 +37,15 @@ function txDateKey(tx: Transaction): string | null {
 }
 
 function txColor(type: string): string {
-  if (type === 'income') return '#00C896';
-  if (type === 'expense') return '#FF4757';
-  return '#8B5CF6';
+  if (type === 'income') return 'var(--color-accent)';
+  if (type === 'expense') return 'var(--color-ink)';
+  return 'var(--color-ink-2)';
 }
 
 function txBgColor(type: string): string {
-  if (type === 'income') return '#E6FBF5';
-  if (type === 'expense') return '#FFF0F1';
-  return '#F3F0FF';
+  if (type === 'income') return 'var(--color-accent-soft)';
+  if (type === 'expense') return 'var(--color-sunken)';
+  return 'var(--color-sunken)';
 }
 
 // ─── Day chip ─────────────────────────────────────────────────────────────────
@@ -82,7 +84,7 @@ function DayDetail({
   onClose,
 }: DayDetailProps): React.ReactElement {
   return (
-    <div className="flex flex-col rounded-xl border border-gray-100 bg-white shadow-md">
+    <div className="flex flex-col rounded-xl border border-gray-100 bg-surface shadow-md">
       <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
@@ -208,7 +210,7 @@ function CalendarGrid({
   }, [displayMonth]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
+    <div className="overflow-hidden rounded-xl border border-gray-100 bg-surface shadow-sm">
       {/* Week day headers */}
       <div className="grid grid-cols-7 border-b border-gray-100">
         {WEEK_DAYS.map((d) => (
@@ -238,7 +240,7 @@ function CalendarGrid({
               onClick={() => onSelectDay(day)}
               className={[
                 'relative flex min-h-[88px] flex-col gap-0.5 border-b border-r border-gray-50 p-1.5 text-left transition-colors last-of-type:border-r-0',
-                inMonth ? 'bg-white hover:bg-gray-50' : 'bg-gray-50/50 hover:bg-gray-50',
+                inMonth ? 'bg-surface hover:bg-gray-50' : 'bg-gray-50 hover:bg-gray-50',
                 isSelected ? 'ring-2 ring-inset ring-primary-500' : '',
                 isPast && inMonth ? 'opacity-60' : '',
               ].join(' ')}
@@ -248,7 +250,7 @@ function CalendarGrid({
                 className={[
                   'inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold',
                   isCurrent
-                    ? 'bg-primary-600 text-white'
+                    ? 'bg-primary-600 text-on-accent'
                     : inMonth
                       ? 'text-gray-800'
                       : 'text-gray-300',
@@ -350,107 +352,98 @@ export default function CalendarPage(): React.ReactElement {
   }, [upcoming, displayMonth]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-100">
-            <CalendarDays className="h-5 w-5 text-primary-600" />
+    <div className="animate-fade-in">
+      <TopBar
+        subtitle="Calendario de pagos e ingresos"
+        action={
+          <Button variant="outline" asChild>
+            <Link to="/transactions/recurring">Ver lista</Link>
+          </Button>
+        }
+      />
+      <div className="space-y-6 px-4 pb-10 lg:px-11 max-w-5xl">
+        {/* Month nav */}
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={prevMonth}
+            className="rounded-lg border border-gray-200 p-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
+            aria-label="Mes anterior"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
+          <div className="text-center">
+            <h2 className="text-base font-bold capitalize text-gray-900">
+              {format(displayMonth, 'MMMM yyyy', { locale: es })}
+            </h2>
+            {!isLoading && (
+              <p className="text-xs text-gray-400">
+                <span className="text-red-500 font-semibold">
+                  {formatCurrency(monthSummary.expenses, monthSummary.currency)}
+                </span>{' '}
+                gastos ·{' '}
+                <span className="text-emerald-500 font-semibold">
+                  {formatCurrency(monthSummary.income, monthSummary.currency)}
+                </span>{' '}
+                ingresos
+              </p>
+            )}
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">Calendario de recurrentes</h1>
-            <p className="text-sm text-gray-500">Pagos e ingresos programados por día</p>
-          </div>
+
+          <button
+            type="button"
+            onClick={nextMonth}
+            className="rounded-lg border border-gray-200 p-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
+            aria-label="Mes siguiente"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
         </div>
-        <Link
-          to="/transactions/recurring"
-          className="text-sm font-medium text-primary-600 hover:underline"
-        >
-          ← Ver lista
-        </Link>
-      </div>
 
-      {/* Month nav */}
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={prevMonth}
-          className="rounded-lg border border-gray-200 p-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
-          aria-label="Mes anterior"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
+        {/* Main content */}
+        <div className={selectedDay ? 'grid gap-6 lg:grid-cols-[1fr_280px]' : ''}>
+          {/* Calendar */}
+          {isLoading ? (
+            <Skeleton className="h-[500px] w-full rounded-xl" />
+          ) : (
+            <CalendarGrid
+              displayMonth={displayMonth}
+              txByDate={txByDate}
+              selectedDay={selectedDay}
+              onSelectDay={(day) =>
+                setSelectedDay((prev) => (prev && isSameDay(prev, day) ? null : day))
+              }
+            />
+          )}
 
-        <div className="text-center">
-          <h2 className="text-base font-bold capitalize text-gray-900">
-            {format(displayMonth, 'MMMM yyyy', { locale: es })}
-          </h2>
-          {!isLoading && (
-            <p className="text-xs text-gray-400">
-              <span className="text-red-500 font-semibold">
-                {formatCurrency(monthSummary.expenses, monthSummary.currency)}
-              </span>{' '}
-              gastos ·{' '}
-              <span className="text-emerald-500 font-semibold">
-                {formatCurrency(monthSummary.income, monthSummary.currency)}
-              </span>{' '}
-              ingresos
-            </p>
+          {/* Day detail */}
+          {selectedDay && (
+            <DayDetail
+              day={selectedDay}
+              transactions={selectedTxs}
+              accountMap={accountMap}
+              categoryMap={categoryMap}
+              onClose={() => setSelectedDay(null)}
+            />
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={nextMonth}
-          className="rounded-lg border border-gray-200 p-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
-          aria-label="Mes siguiente"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Main content */}
-      <div className={selectedDay ? 'grid gap-6 lg:grid-cols-[1fr_280px]' : ''}>
-        {/* Calendar */}
-        {isLoading ? (
-          <Skeleton className="h-[500px] w-full rounded-xl" />
-        ) : (
-          <CalendarGrid
-            displayMonth={displayMonth}
-            txByDate={txByDate}
-            selectedDay={selectedDay}
-            onSelectDay={(day) =>
-              setSelectedDay((prev) => (prev && isSameDay(prev, day) ? null : day))
-            }
-          />
-        )}
-
-        {/* Day detail */}
-        {selectedDay && (
-          <DayDetail
-            day={selectedDay}
-            transactions={selectedTxs}
-            accountMap={accountMap}
-            categoryMap={categoryMap}
-            onClose={() => setSelectedDay(null)}
-          />
-        )}
-      </div>
-
-      {/* Legend */}
-      <div className="flex items-center gap-4 text-xs text-gray-500">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-full bg-red-400" />
-          Gasto
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
-          Ingreso
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-full bg-violet-400" />
-          Transferencia
-        </span>
+        {/* Legend */}
+        <div className="flex items-center gap-4 text-xs text-gray-500">
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2 w-2 rounded-full bg-red-400" />
+            Gasto
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
+            Ingreso
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2 w-2 rounded-full bg-ink-2" />
+            Transferencia
+          </span>
+        </div>
       </div>
     </div>
   );

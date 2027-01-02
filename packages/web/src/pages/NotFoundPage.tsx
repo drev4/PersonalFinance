@@ -7,7 +7,7 @@ export default function NotFoundPage(): React.ReactElement {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-primary-50 to-primary-100 px-4 text-center">
       <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-600 shadow-lg">
-        <TrendingUp className="h-8 w-8 text-white" aria-hidden="true" />
+        <TrendingUp className="h-8 w-8 text-on-accent" aria-hidden="true" />
       </div>
 
       <h1 className="mb-2 text-7xl font-extrabold text-primary-600" aria-label="Error 404">

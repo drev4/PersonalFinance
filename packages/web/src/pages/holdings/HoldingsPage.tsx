@@ -13,6 +13,7 @@ import { Input } from '../../components/ui/input';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { TopBar } from '../../components/ui/TopBar';
 import {
   useAddDividend,
   useDeleteHolding,
@@ -144,7 +145,7 @@ function HoldingsTable({
   }
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+    <div className="rounded-xl border border-gray-200 bg-surface shadow-sm overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow>
@@ -201,7 +202,7 @@ function DeleteConfirmBanner({
         </Button>
         <Button
           size="sm"
-          className="bg-red-600 text-white hover:bg-red-700"
+          className="bg-red-600 text-surface hover:bg-red-700"
           onClick={onConfirm}
           disabled={isPending}
         >
@@ -282,7 +283,7 @@ function AddIncomeDialog({
               value={holdingId}
               onChange={(e) => setHoldingId(e.target.value)}
               required
-              className="flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+              className="flex h-10 w-full rounded-md border border-gray-300 bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
             >
               <option value="">Selecciona una posición</option>
               {holdings.map((h) => (
@@ -409,33 +410,22 @@ export default function HoldingsPage(): React.ReactElement {
   const currency = holdings[0]?.currency ?? 'EUR';
 
   return (
-    <div className="p-4 md:p-6">
-      <div className="mx-auto max-w-7xl space-y-6">
-        {/* ─── Header ──────────────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Mis inversiones</h1>
-            <p className="mt-0.5 text-sm text-gray-500">
-              Seguimiento de tu portfolio de inversiones
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setImportDialogOpen(true)}
-              className="gap-1.5"
-            >
+    <div className="animate-fade-in">
+      <TopBar
+        action={
+          <>
+            <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
               <Upload className="h-4 w-4" aria-hidden="true" />
               Importar CSV
             </Button>
-            <Button size="sm" onClick={handleOpenCreate} className="gap-1.5">
+            <Button variant="outline" onClick={handleOpenCreate}>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Añadir posición
+              Nueva inversión
             </Button>
-          </div>
-        </div>
-
+          </>
+        }
+      />
+      <div className="space-y-6 px-4 pb-10 lg:px-11">
         {/* ─── Portfolio summary card ───────────────────────────────────── */}
         <PortfolioSummaryCard
           data={portfolioSummary}

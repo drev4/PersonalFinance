@@ -260,7 +260,7 @@ export function TransactionFormDialog({
             {/* Tags */}
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-gray-700">Etiquetas</label>
-              <div className="flex min-h-[40px] w-full flex-wrap gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2">
+              <div className="flex min-h-[40px] w-full flex-wrap gap-1.5 rounded-md border border-gray-300 bg-surface px-3 py-2 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2">
                 {tags.map((tag) => (
                   <span
                     key={tag}
@@ -298,7 +298,7 @@ export function TransactionFormDialog({
                   <FormLabel>Notas</FormLabel>
                   <FormControl>
                     <textarea
-                      className="flex min-h-[70px] w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+                      className="flex min-h-[70px] w-full rounded-md border border-gray-300 bg-surface px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
                       placeholder="Notas adicionales..."
                       {...field}
                     />
