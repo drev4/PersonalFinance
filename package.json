@@ -3,6 +3,7 @@
   "name": "finanzas-app",
   "version": "0.1.0",
   "description": "Personal finance management app",
+  "packageManager": "pnpm@9.15.9",
   "engines": {
     "node": ">=20"
   },
