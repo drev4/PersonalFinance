@@ -4,7 +4,8 @@ import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useAdjustBalance } from '../../hooks/useAccounts';
-import { formatCurrency } from '../../lib/formatters';
+import { getApiErrorMessage } from '../../lib/apiError';
+import { formatMoney } from '../../lib/formatters';
 import type { Account } from '../../types/api';
 import { Button } from '../ui/button';
 import {
@@ -75,10 +76,10 @@ export function AdjustBalanceDialog({
           <DialogTitle>Ajustar saldo</DialogTitle>
         </DialogHeader>
 
-        <p className="text-sm text-gray-500">
+        <p className="text-[15px] text-ink-2">
           Saldo actual:{' '}
-          <span className="font-semibold text-gray-900">
-            {formatCurrency(account.currentBalance, account.currency)}
+          <span className="font-semibold text-ink">
+            {formatMoney(account.currentBalance, account.currency)}
           </span>
         </p>
 
@@ -112,7 +113,7 @@ export function AdjustBalanceDialog({
                   <FormLabel>Nota (opcional)</FormLabel>
                   <FormControl>
                     <textarea
-                      className="flex min-h-[80px] w-full rounded-md border border-gray-300 bg-surface px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+                      className="flex min-h-[80px] w-full rounded-[10px] border border-field-line bg-surface px-3.5 py-2.5 text-[15px] placeholder:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                       placeholder="Motivo del ajuste..."
                       {...field}
                     />
@@ -121,6 +122,19 @@ export function AdjustBalanceDialog({
                 </FormItem>
               )}
             />
+
+            {(account.type === 'investment' || account.type === 'crypto') && (
+              <p className="text-[13px] text-ink-2">
+                El saldo incluye el valor de tus inversiones. La diferencia se apunta como dinero
+                sin invertir.
+              </p>
+            )}
+
+            {adjustBalance.isError && (
+              <p role="alert" className="text-[15px] font-semibold text-danger">
+                {getApiErrorMessage(adjustBalance.error)}
+              </p>
+            )}
 
             <DialogFooter>
               <DialogClose asChild>

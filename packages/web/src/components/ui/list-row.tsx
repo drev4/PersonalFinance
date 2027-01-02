@@ -11,6 +11,8 @@ interface ListRowProps {
   value?: string;
   /** Under the amount, such as the date it is due; small screens say it in `meta` */
   side?: string;
+  /** Shorter `side` for small screens, which otherwise do not show it */
+  mobileSide?: string;
   tone?: 'default' | 'income' | 'action';
   /** For what is already done */
   muted?: boolean;
@@ -27,6 +29,7 @@ export function ListRow({
   meta,
   value,
   side,
+  mobileSide,
   tone = 'default',
   muted = false,
   to,
@@ -60,6 +63,9 @@ export function ListRow({
         >
           {value}
           {side && <span className="text-[13px] font-normal text-ink-2 max-sm:hidden">{side}</span>}
+          {mobileSide && (
+            <span className="text-[13px] font-normal text-ink-2 sm:hidden">{mobileSide}</span>
+          )}
         </span>
       )}
     </>

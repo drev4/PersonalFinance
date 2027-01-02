@@ -6,9 +6,16 @@ import { useForm, Controller, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCurrencyConverter } from '../../hooks/useCurrency';
-import { useCreateHolding, useUpdateHolding, useSearchTicker } from '../../hooks/useHoldings';
+import {
+  useCreateHolding,
+  useDeleteHolding,
+  useSearchTicker,
+  useUpdateHolding,
+} from '../../hooks/useHoldings';
+import { getApiErrorMessage } from '../../lib/apiError';
 import { cn } from '../../lib/utils';
 import type { HoldingWithValue, AssetType } from '../../types/api';
+import { DeleteAction } from '../plan/DeleteAction';
 import { Button } from '../ui/button';
 import { Combobox } from '../ui/combobox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../ui/dialog';
@@ -16,6 +23,7 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select } from '../ui/select';
 import { Skeleton } from '../ui/skeleton';
+import { ASSET_TYPES } from './assetTypes';
 
 // ─── Zod schema ───────────────────────────────────────────────────────────────
 
@@ -25,9 +33,11 @@ const holdingSchema = z.object({
   quantity: z
     .string()
     .min(1, 'La cantidad es requerida')
+    // The API only takes a decimal point
+    .transform((val) => val.trim().replace(',', '.'))
     .refine((val) => {
-      const n = parseFloat(val);
-      return !isNaN(n) && n > 0;
+      const n = Number(val);
+      return /^\d+(\.\d+)?$/.test(val) && n > 0;
     }, 'La cantidad debe ser un número positivo'),
   averageBuyPrice: z
     .number({ error: 'El precio debe ser un número' })
@@ -50,7 +60,6 @@ interface AssetTypeOption {
   label: string;
   description: string;
   icon: React.ReactNode;
-  color: string;
 }
 
 const ASSET_TYPE_OPTIONS: AssetTypeOption[] = [
@@ -59,28 +68,24 @@ const ASSET_TYPE_OPTIONS: AssetTypeOption[] = [
     label: 'Criptomoneda',
     description: 'Bitcoin, Ethereum, etc.',
     icon: <Bitcoin className="h-6 w-6" aria-hidden="true" />,
-    color: 'border-orange-200 bg-orange-50 text-orange-700 hover:border-orange-400',
   },
   {
     type: 'stock',
     label: 'Acción',
     description: 'Apple, Tesla, Inditex...',
     icon: <BarChart2 className="h-6 w-6" aria-hidden="true" />,
-    color: 'border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-400',
   },
   {
     type: 'etf',
     label: 'ETF',
     description: 'Vanguard, iShares...',
     icon: <TrendingUp className="h-6 w-6" aria-hidden="true" />,
-    color: 'border-green-200 bg-green-50 text-green-700 hover:border-green-400',
   },
   {
     type: 'bond',
     label: 'Bono',
     description: 'Renta fija, deuda pública',
     icon: <Landmark className="h-6 w-6" aria-hidden="true" />,
-    color: 'border-gray-200 bg-gray-50 text-gray-700 hover:border-gray-400',
   },
 ];
 
@@ -169,6 +174,7 @@ export default function HoldingFormDialog({
   const { data: accounts = [], isLoading: accountsLoading } = useAccounts();
   const createMutation = useCreateHolding();
   const updateMutation = useUpdateHolding();
+  const deleteMutation = useDeleteHolding();
   const { convert, baseCurrency } = useCurrencyConverter();
 
   const {
@@ -236,7 +242,9 @@ export default function HoldingFormDialog({
     setSelectedExchange(exchange);
   }
 
-  async function onSubmit(values: HoldingFormValues): Promise<void> {
+  const close = (): void => onOpenChange(false);
+
+  function onSubmit(values: HoldingFormValues): void {
     if (!isEditing && !selectedSymbol) return;
 
     const currentPriceCents =
@@ -245,41 +253,46 @@ export default function HoldingFormDialog({
         : undefined;
 
     if (isEditing && editing) {
-      await updateMutation.mutateAsync({
-        id: editing._id,
-        data: {
+      updateMutation.mutate(
+        {
+          id: editing._id,
+          data: {
+            accountId: values.accountId,
+            currency: values.currency,
+            quantity: values.quantity,
+            averageBuyPrice: Math.round(values.averageBuyPrice * 100),
+            ...(currentPriceCents !== undefined ? { currentPrice: currentPriceCents } : {}),
+          },
+        },
+        { onSuccess: close },
+      );
+    } else {
+      createMutation.mutate(
+        {
           accountId: values.accountId,
+          assetType: selectedAssetType,
+          symbol: selectedSymbol,
+          ...(selectedExchange !== undefined ? { exchange: selectedExchange } : {}),
           currency: values.currency,
           quantity: values.quantity,
           averageBuyPrice: Math.round(values.averageBuyPrice * 100),
           ...(currentPriceCents !== undefined ? { currentPrice: currentPriceCents } : {}),
         },
-      });
-    } else {
-      await createMutation.mutateAsync({
-        accountId: values.accountId,
-        assetType: selectedAssetType,
-        symbol: selectedSymbol,
-        ...(selectedExchange !== undefined ? { exchange: selectedExchange } : {}),
-        currency: values.currency,
-        quantity: values.quantity,
-        averageBuyPrice: Math.round(values.averageBuyPrice * 100),
-        ...(currentPriceCents !== undefined ? { currentPrice: currentPriceCents } : {}),
-      });
+        { onSuccess: close },
+      );
     }
-
-    onOpenChange(false);
   }
 
   const isPending = createMutation.isPending || updateMutation.isPending;
-  const submitError = createMutation.error?.message ?? updateMutation.error?.message;
+  const error = createMutation.error ?? updateMutation.error ?? deleteMutation.error;
+  const submitError = error && getApiErrorMessage(error);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {isEditing ? `Editar ${editing?.symbol ?? 'posicion'}` : 'Añadir posición'}
+            {isEditing ? `Editar ${editing?.symbol ?? 'inversión'}` : 'Añadir inversión'}
           </DialogTitle>
         </DialogHeader>
 
@@ -296,14 +309,14 @@ export default function HoldingFormDialog({
                   type="button"
                   onClick={() => handleAssetTypeSelect(opt.type)}
                   className={cn(
-                    'flex flex-col items-center gap-2 rounded-xl border-2 p-4 text-center transition-all',
+                    'flex flex-col items-center gap-2 rounded-[14px] border p-4 text-center transition-all',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
-                    opt.color,
+                    'border-line bg-surface text-ink hover:border-accent',
                   )}
                 >
                   {opt.icon}
                   <span className="text-sm font-semibold">{opt.label}</span>
-                  <span className="text-xs opacity-70">{opt.description}</span>
+                  <span className="text-[13px] text-ink-2">{opt.description}</span>
                 </button>
               ))}
             </div>
@@ -465,7 +478,7 @@ export default function HoldingFormDialog({
                 Cancelar
               </Button>
               <Button type="submit" disabled={isPending || !selectedSymbol}>
-                {isPending ? 'Guardando...' : 'Añadir posición'}
+                {isPending ? 'Guardando...' : 'Añadir inversión'}
               </Button>
             </DialogFooter>
           </form>
@@ -481,11 +494,11 @@ export default function HoldingFormDialog({
               </p>
               {editing.exchange && (
                 <p>
-                  <span className="font-medium">Exchange:</span> {editing.exchange}
+                  <span className="font-medium">Mercado:</span> {editing.exchange}
                 </p>
               )}
               <p>
-                <span className="font-medium">Tipo:</span> {editing.assetType}
+                <span className="font-medium">Tipo:</span> {ASSET_TYPES[editing.assetType].label}
               </p>
             </div>
 
@@ -608,6 +621,12 @@ export default function HoldingFormDialog({
             )}
 
             <DialogFooter>
+              <DeleteAction
+                what={editing.symbol}
+                description="Dejará de contar en tu patrimonio. Esta acción no se puede deshacer."
+                isPending={deleteMutation.isPending}
+                onDelete={() => deleteMutation.mutate(editing._id, { onSuccess: close })}
+              />
               <Button
                 type="button"
                 variant="outline"

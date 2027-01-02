@@ -22,6 +22,8 @@ export function useIntegrations(): UseQueryResult<IntegrationStatus[]> {
     queryKey: integrationKeys.lists(),
     queryFn: getIntegrations,
     staleTime: STALE_TIME,
+    refetchInterval: (query) =>
+      query.state.data?.some((i) => i.lastSyncStatus === 'pending') ? 5000 : false,
   });
 }
 

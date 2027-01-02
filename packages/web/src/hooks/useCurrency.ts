@@ -34,6 +34,8 @@ export function useCurrencyRates(base?: string): UseQueryResult<CurrencyRates> {
 export function useCurrencyConverter(): {
   convert: (amount: number, from: string, to: string) => number | null;
   baseCurrency: string;
+  /** Cents of any currency to cents of the base one */
+  toBase: (cents: number, from: string) => number | null;
   isLoading: boolean;
 } {
   const user = useAuthStore((s) => s.user);
@@ -53,5 +55,10 @@ export function useCurrencyConverter(): {
     return (amount / fromRate) * toRate;
   }
 
-  return { convert, baseCurrency, isLoading };
+  const toBase = (cents: number, from: string): number | null => {
+    const converted = convert(cents, from, baseCurrency);
+    return converted === null ? null : Math.round(converted);
+  };
+
+  return { convert, toBase, baseCurrency, isLoading };
 }

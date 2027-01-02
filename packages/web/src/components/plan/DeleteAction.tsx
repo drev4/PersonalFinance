@@ -4,6 +4,8 @@ import { DeleteConfirmDialog } from '../transactions/DeleteConfirmDialog';
 import { Button } from '../ui/button';
 
 interface DeleteActionProps {
+  /** What the button does, when it is not deleting */
+  label?: string;
   /** "la meta «Viaje»" */
   what: string;
   description: string;
@@ -13,6 +15,7 @@ interface DeleteActionProps {
 
 /** "Eliminar" on the left of an edit form, with its confirmation. */
 export function DeleteAction({
+  label = 'Eliminar',
   what,
   description,
   isPending,
@@ -27,13 +30,14 @@ export function DeleteAction({
         className="text-danger sm:mr-auto"
         onClick={() => setIsConfirming(true)}
       >
-        Eliminar
+        {label}
       </Button>
       <DeleteConfirmDialog
         open={isConfirming}
         onOpenChange={setIsConfirming}
         onConfirm={onDelete}
-        title={`¿Eliminar ${what}?`}
+        title={`¿${label} ${what}?`}
+        confirmLabel={label}
         description={description}
         isLoading={isPending}
       />

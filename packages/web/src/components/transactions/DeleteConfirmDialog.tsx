@@ -16,6 +16,7 @@ interface DeleteConfirmDialogProps {
   onConfirm: () => void;
   title: string;
   description: string;
+  confirmLabel?: string;
   isLoading?: boolean;
 }
 
@@ -25,6 +26,7 @@ export function DeleteConfirmDialog({
   onConfirm,
   title,
   description,
+  confirmLabel = 'Eliminar',
   isLoading = false,
 }: DeleteConfirmDialogProps): React.ReactElement {
   return (
@@ -48,10 +50,10 @@ export function DeleteConfirmDialog({
                   className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"
                   aria-hidden="true"
                 />
-                Eliminando...
+                {confirmLabel}…
               </span>
             ) : (
-              'Eliminar'
+              confirmLabel
             )}
           </Button>
         </DialogFooter>
