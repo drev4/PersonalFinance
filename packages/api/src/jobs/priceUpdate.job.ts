@@ -4,6 +4,7 @@ import { getUniqueSymbolsByType } from '../modules/holdings/holding.repository.j
 import { updatePriceForSymbol } from '../modules/holdings/holding.service.js';
 import { getLatestQuotes } from '../modules/holdings/integrations/coinmarketcap.client.js';
 import { getQuote } from '../modules/holdings/integrations/finnhub.client.js';
+import { updatePriceByIsin } from '../modules/holdings/investmentOperation.service.js';
 import { PriceSnapshotModel } from '../modules/holdings/priceSnapshot.model.js';
 
 const logger = pino({ name: 'job.priceUpdate' });
@@ -11,6 +12,10 @@ const logger = pino({ name: 'job.priceUpdate' });
 // Throttle: max 40 Finnhub calls per run to stay within 60/min hard limit
 const FINNHUB_CALLS_PER_MINUTE = 40;
 const FINNHUB_INTERVAL_MS = Math.ceil(60_000 / FINNHUB_CALLS_PER_MINUTE);
+// Yahoo does not say what its limit is
+const YAHOO_INTERVAL_MS = 5000;
+
+const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
 
 /** Saves a price snapshot only if no snapshot exists for this symbol in the last hour. */
 async function maybeSaveSnapshot(
@@ -92,10 +97,9 @@ async function runStockPriceUpdate(): Promise<void> {
       getUniqueSymbolsByType('bond'),
     ]);
 
+    const symbols = [...new Set([...stockSymbols, ...etfSymbols, ...bondSymbols])];
     // Imported holdings outside the US have their ISIN as symbol, and Finnhub has no quote for it
-    const allSymbols = [...new Set([...stockSymbols, ...etfSymbols, ...bondSymbols])].filter(
-      (symbol) => !/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(symbol),
-    );
+    const allSymbols = symbols.filter((symbol) => !ISIN.test(symbol));
 
     if (allSymbols.length === 0) {
       logger.info('No stock/ETF/bond holdings found — skipping Finnhub fetch');
@@ -126,13 +130,34 @@ async function runStockPriceUpdate(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Price update job for securities known by their ISIN  (every hour)
+// ---------------------------------------------------------------------------
+
+async function runIsinPriceUpdate(): Promise<void> {
+  try {
+    const symbols = await Promise.all([
+      getUniqueSymbolsByType('stock'),
+      getUniqueSymbolsByType('etf'),
+      getUniqueSymbolsByType('bond'),
+    ]);
+    for (const isin of new Set(symbols.flat().filter((symbol) => ISIN.test(symbol)))) {
+      await updatePriceByIsin(isin);
+      await delay(YAHOO_INTERVAL_MS);
+    }
+  } catch (err) {
+    logger.error({ err }, 'Fatal error in ISIN price update job');
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Schedule exports
 // ---------------------------------------------------------------------------
 
 /**
- * Schedules both price update jobs:
+ * Schedules the price update jobs:
  * - Crypto: every 30 minutes (CMC API)
  * - Stocks/ETFs/Bonds: every 15 minutes, Mon-Fri 07:00-22:00 CET (Finnhub API)
+ * - Securities known by their ISIN: every hour (Yahoo)
  */
 export function schedulePriceUpdateJobs(): void {
   // Crypto — every 30 minutes, all day
@@ -154,6 +179,9 @@ export function schedulePriceUpdateJobs(): void {
     },
     { timezone: 'Europe/Madrid' },
   );
+
+  // By ISIN — every hour, also at weekends: funds publish late and a failed request is retried
+  cron.schedule('5 * * * *', () => void runIsinPriceUpdate(), { timezone: 'UTC' });
 
   logger.info('Price update jobs scheduled (crypto: */30 * * * *, stocks: */15 7-22 * * 1-5 CET)');
 }

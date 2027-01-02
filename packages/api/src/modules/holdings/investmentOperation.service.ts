@@ -4,6 +4,7 @@ import { invalidateNetWorthCache } from '../dashboard/dashboard.service.js';
 import { HoldingModel, type IHolding } from './holding.model.js';
 import { HoldingError, updatePriceForSymbol } from './holding.service.js';
 import { getQuote, searchSymbol } from './integrations/finnhub.client.js';
+import { getQuoteByIsin } from './integrations/yahoo.client.js';
 import {
   InvestmentOperationModel,
   type IInvestmentOperation,
@@ -64,13 +65,19 @@ const getValue = (holding: IHolding): number =>
   Number(holding.quantity) * (holding.currentPrice ?? 0);
 
 /**
- * Ticker of a US security. Others keep their ISIN: the price source only covers the US and
- * assumes dollars, so a European ticker could bring the price of something else.
+ * Ticker of a US security. Others keep their ISIN: Finnhub only covers the US and is taken to
+ * be in dollars, so a European ticker could bring the price of something else.
  */
 async function findTicker(isin: string): Promise<string | undefined> {
   if (!isin.startsWith('US')) return undefined;
   const results = await searchSymbol(isin);
   return results.find((r) => /^[A-Z]+$/.test(r.symbol))?.symbol;
+}
+
+/** Brings the market price of the holdings that have their ISIN for a symbol. */
+export async function updatePriceByIsin(isin: string): Promise<void> {
+  const quote = await getQuoteByIsin(isin);
+  if (quote) await updatePriceForSymbol(isin, quote.price, quote.currency, new Date(quote.at));
 }
 
 /** Leaves the holdings of the account as its operations say. Safe to repeat. */
@@ -129,6 +136,7 @@ async function rebuildHoldings(
       },
       { upsert: true, runValidators: true },
     );
+    if (!hasTicker && !ticker) await updatePriceByIsin(isin);
     const quote = ticker ? await getQuote(ticker) : null;
     if (ticker && quote && quote.c > 0) {
       await updatePriceForSymbol(ticker, Math.round(quote.c * 100), 'USD');

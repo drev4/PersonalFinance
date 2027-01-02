@@ -19,6 +19,9 @@ vi.mock('../integrations/finnhub.client.js', () => ({
   getQuote: vi.fn().mockResolvedValue({ c: 150 }),
   searchSymbol: vi.fn().mockResolvedValue([{ symbol: 'ACME.MX' }, { symbol: 'ACME' }]),
 }));
+vi.mock('../integrations/yahoo.client.js', () => ({
+  getQuoteByIsin: vi.fn().mockResolvedValue(null),
+}));
 
 import { AccountModel } from '../../accounts/account.model.js';
 import { HoldingModel } from '../holding.model.js';
@@ -28,11 +31,13 @@ import {
   getUserHoldings,
   updateHolding,
 } from '../holding.service.js';
+import { getQuoteByIsin } from '../integrations/yahoo.client.js';
 import { InvestmentOperationModel } from '../investmentOperation.model.js';
 import {
   getHoldingOperations,
   getPerformance,
   importOperations,
+  updatePriceByIsin,
   type ImportedOperation,
 } from '../investmentOperation.service.js';
 import { getAnnualReturn, getPosition } from '../performance.js';
@@ -153,6 +158,19 @@ describe('importOperations()', () => {
   it('prices US securities in the currency of the account', async () => {
     await run([op('buy', '2024-02-01', -10000, { isin: STOCK, name: 'Acme', quantity: 1 })]);
     expect((await getUserHoldings(USER))[0]).toMatchObject({ symbol: 'ACME', currentPrice: 12000 });
+  });
+
+  it('prices the rest by ISIN, dated when the price is from', async () => {
+    const at = '2026-12-30T16:00:00.000Z';
+    vi.mocked(getQuoteByIsin).mockResolvedValueOnce({ price: 15000, currency: 'USD', at });
+    await run([op('buy', '2024-02-01', -10000, { isin: FUND, quantity: 1 })]);
+    const priced = { currentPrice: 12000, priceUpdatedAt: new Date(at) };
+    expect((await getUserHoldings(USER))[0]).toMatchObject(priced);
+
+    const older = { price: 1, currency: 'USD', at: '2026-12-29T16:00:00.000Z' };
+    vi.mocked(getQuoteByIsin).mockResolvedValueOnce(older);
+    await updatePriceByIsin(FUND);
+    expect((await getUserHoldings(USER))[0]).toMatchObject(priced);
   });
 
   it('respects a newer price typed by the user', async () => {

@@ -594,9 +594,12 @@ export async function updatePriceForSymbol(
   symbol: string,
   priceInSourceCurrency: number,
   sourceCurrency: string,
+  /** When the price is from; it does not replace a newer one */
+  pricedAt?: Date,
 ): Promise<void> {
   const holdings = await HoldingModel.find({
     symbol: symbol.toUpperCase(),
+    ...(pricedAt && { $nor: [{ priceUpdatedAt: { $gte: pricedAt } }] }),
   })
     .select('_id currency')
     .lean()
@@ -634,7 +637,7 @@ export async function updatePriceForSymbol(
       {
         $set: {
           currentPrice: priceInHoldingCurrency,
-          priceUpdatedAt: now,
+          priceUpdatedAt: pricedAt ?? now,
         },
       },
       { runValidators: true },
