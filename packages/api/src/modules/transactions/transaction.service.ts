@@ -5,7 +5,7 @@ import {
   incrementBalance,
 } from '../accounts/account.repository.js';
 import { invalidateNetWorthCache } from '../dashboard/dashboard.service.js';
-import { CategoryRuleModel } from './categoryRule.model.js';
+import { CategoryRuleModel, type ICategoryRule } from './categoryRule.model.js';
 import type { ITransaction } from './transaction.model.js';
 import { TransactionModel } from './transaction.model.js';
 import {
@@ -66,7 +66,9 @@ export function balanceEffect(tx: {
   type: ITransaction['type'];
   amount: number;
   direction?: ITransaction['direction'];
+  skipsBalance?: boolean;
 }): number {
+  if (tx.skipsBalance) return 0;
   switch (tx.type) {
     case 'income':
       return tx.amount;
@@ -361,6 +363,7 @@ export async function bulkCreate(
     return { created: 0, duplicates };
   }
 
+  const rules = await findActiveRules(userId);
   const deltas = new Map<string, number>();
   for (const t of toInsert) {
     deltas.set(t.accountId, (deltas.get(t.accountId) ?? 0) + balanceEffect(t));
@@ -368,7 +371,11 @@ export async function bulkCreate(
 
   await inTransaction(async (session) => {
     await createMany(
-      toInsert.map((t) => ({ ...t, userId })),
+      toInsert.map((t) => ({
+        ...t,
+        userId,
+        categoryId: t.categoryId ?? matchCategoryRule(rules, t.description) ?? undefined,
+      })),
       session,
     );
     for (const [accountId, delta] of deltas) {
@@ -381,17 +388,17 @@ export async function bulkCreate(
   return { created: toInsert.length, duplicates };
 }
 
-export async function applyCategoryRule(
-  description: string,
-  userId: string,
-): Promise<string | null> {
-  const rules = await CategoryRuleModel.find({
+async function findActiveRules(userId: string): Promise<ICategoryRule[]> {
+  return CategoryRuleModel.find({
     userId: new mongoose.Types.ObjectId(userId),
     isActive: true,
   })
     .sort({ priority: -1 })
     .exec();
+}
 
+/** The category of the first rule that matches; `rules` come sorted by priority. */
+function matchCategoryRule(rules: ICategoryRule[], description: string): string | null {
   const text = description.toLowerCase();
 
   for (const rule of rules) {
@@ -404,6 +411,13 @@ export async function applyCategoryRule(
   }
 
   return null;
+}
+
+export async function applyCategoryRule(
+  description: string,
+  userId: string,
+): Promise<string | null> {
+  return matchCategoryRule(await findActiveRules(userId), description);
 }
 
 export async function getSpendingByCategory(

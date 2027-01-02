@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type React from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { ImportDialog } from '../../components/transactions/ImportDialog';
 import { isClassifiable, TransactionPanel } from '../../components/transactions/TransactionPanel';
 import { Button } from '../../components/ui/button';
 import { Chip } from '../../components/ui/chip';
@@ -67,6 +68,7 @@ function Transactions(): React.ReactElement {
   const [tags, setTags] = useState<string[]>([]);
   const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(searchParams.get('movimiento'));
   /** Movements classified in a row, for "2 de 3" */
@@ -282,7 +284,26 @@ function Transactions(): React.ReactElement {
 
   return (
     <div className="animate-fade-in">
-      <TopBar action={hasSidePanel && download} />
+      <TopBar
+        action={
+          <>
+            {hasSidePanel && download}
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              Importar
+            </Button>
+          </>
+        }
+      />
+      <ImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        initialAccountId={accountId}
+        onShow={(imported) => {
+          clearFilters();
+          setPeriod(imported.period);
+          setAccountId(imported.accountId);
+        }}
+      />
 
       <div className="px-4 pb-10 lg:px-11">
         <div className="mb-3 flex flex-wrap items-center gap-2.5 lg:mb-5">
