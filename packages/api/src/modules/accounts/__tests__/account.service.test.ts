@@ -13,7 +13,13 @@ vi.mock('../../../config/redis.js', async () => {
   };
 });
 
+vi.mock('../../../services/currency.service.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getRates: async () => ({ EUR: 1, USD: 1.25 }),
+}));
+
 // ---- Imports after mocks -----------------------------------------------------
+import { HoldingModel } from '../../holdings/holding.model.js';
 import { TransactionModel } from '../../transactions/transaction.model.js';
 import { AccountModel } from '../account.model.js';
 import {
@@ -46,6 +52,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await AccountModel.deleteMany({});
   await TransactionModel.deleteMany({});
+  await HoldingModel.deleteMany({});
   vi.clearAllMocks();
 });
 
@@ -54,7 +61,7 @@ beforeEach(async () => {
 async function makeAccount(
   overrides: {
     name?: string;
-    type?: 'checking' | 'savings' | 'cash';
+    type?: 'checking' | 'savings' | 'cash' | 'investment';
     initialBalance?: number;
     currency?: string;
   } = {},
@@ -185,6 +192,29 @@ describe('adjustBalance()', () => {
       'Manual correction',
     );
     expect(updated.currentBalance).toBe(15000);
+  });
+
+  it('leaves an investment account at the balance typed, holdings included', async () => {
+    const account = await makeAccount({ type: 'investment', initialBalance: 1000 });
+    const id = account._id.toHexString();
+    await HoldingModel.create({
+      userId: FAKE_USER_ID,
+      accountId: id,
+      assetType: 'stock',
+      symbol: 'AAPL',
+      quantity: '2',
+      averageBuyPrice: 10000,
+      currentPrice: 12500,
+      currency: 'USD',
+    });
+    // 250 USD are 200 EUR
+    expect((await getUserAccounts(FAKE_USER_ID))[0]?.currentBalance).toBe(21000);
+
+    const { account: updated, transaction } = await adjustBalance(FAKE_USER_ID, id, 21500);
+
+    expect(updated.currentBalance).toBe(21500);
+    expect(transaction.amount).toBe(500);
+    expect((await AccountModel.findById(id))?.currentBalance).toBe(1500);
   });
 
   it('creates an adjustment transaction with the diff amount', async () => {
