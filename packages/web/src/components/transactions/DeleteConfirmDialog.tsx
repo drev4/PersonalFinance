@@ -18,6 +18,8 @@ interface DeleteConfirmDialogProps {
   description: string;
   confirmLabel?: string;
   isLoading?: boolean;
+  /** Why it could not be done */
+  error?: string;
 }
 
 export function DeleteConfirmDialog({
@@ -28,6 +30,7 @@ export function DeleteConfirmDialog({
   description,
   confirmLabel = 'Eliminar',
   isLoading = false,
+  error,
 }: DeleteConfirmDialogProps): React.ReactElement {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -36,6 +39,11 @@ export function DeleteConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {error && (
+          <p role="alert" className="text-[15px] font-semibold text-danger">
+            {error}
+          </p>
+        )}
 
         <DialogFooter>
           <DialogClose asChild>

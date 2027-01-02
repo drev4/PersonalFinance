@@ -1,7 +1,7 @@
 import { Download, Lock, Plug, Repeat, Shield, Tags, User, Wallet } from 'lucide-react';
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
-import { updateMe } from '../../api/auth.api';
+import { updateMe, type UpdateProfileData } from '../../api/auth.api';
 import { Button } from '../../components/ui/button';
 import { Chip } from '../../components/ui/chip';
 import { ListRow } from '../../components/ui/list-row';
@@ -10,7 +10,9 @@ import { TopBar } from '../../components/ui/TopBar';
 import { useLogout } from '../../hooks/useAuth';
 import { useCategories } from '../../hooks/useCategories';
 import { useCategoryRules } from '../../hooks/useCategoryRules';
+import { useIntegrations } from '../../hooks/useIntegrations';
 import { useExportCsv } from '../../hooks/useReports';
+import { getCurrencyName } from '../../lib/currencies';
 import { useAuthStore } from '../../stores/authStore';
 import { useThemeStore, type ThemePreference } from '../../stores/themeStore';
 
@@ -24,15 +26,6 @@ const THEMES: { id: ThemePreference; label: string }[] = [
   { id: 'dark', label: 'Oscuro' },
   { id: 'system', label: 'Como el sistema' },
 ];
-
-function getCurrencyName(code: string): string {
-  try {
-    const name = new Intl.DisplayNames('es', { type: 'currency' }).of(code) ?? code;
-    return `${name.charAt(0).toUpperCase()}${name.slice(1)} (${code})`;
-  } catch {
-    return code;
-  }
-}
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -49,20 +42,34 @@ export default function SettingsPage(): React.ReactElement {
   const exportCsv = useExportCsv();
   const { data: categories } = useCategories();
   const { data: rules } = useCategoryRules();
+  const { data: integrations } = useIntegrations();
 
   const active = categories?.filter((c) => c.isActive);
   const expenseCount = active?.filter((c) => c.type === 'expense').length ?? 0;
-  const activeRules = rules?.filter((rule) => rule.isActive).length;
+  const keywords = rules
+    ?.filter((rule) => rule.isActive)
+    .reduce((sum, rule) => sum + rule.keywords.length, 0);
+  const binance = integrations?.find((i) => i.provider === 'binance');
 
-  function handleTheme(next: ThemePreference): void {
-    setTheme(next);
-    // The account only stores light or dark; "system" belongs to this browser
-    if (next === 'system') return;
-    void updateMe({ preferences: { theme: next } })
+  /** In the background: the choice already applies to this browser */
+  function savePreferences(preferences: UpdateProfileData['preferences']): void {
+    void updateMe({ preferences })
       .then((updated) => {
         if (accessToken) setAuth(updated, accessToken);
       })
       .catch(() => {});
+  }
+
+  function handleTheme(next: ThemePreference): void {
+    setTheme(next);
+    // The account only stores light or dark; "system" belongs to this browser
+    if (next !== 'system') savePreferences({ theme: next });
+  }
+
+  function handleLanguage(id: string): void {
+    void i18n.changeLanguage(id);
+    // Otherwise the one in the account comes back with the next visit
+    savePreferences({ locale: id });
   }
 
   return (
@@ -104,7 +111,7 @@ export default function SettingsPage(): React.ReactElement {
                     key={id}
                     lang={id}
                     active={i18n.language.startsWith(id)}
-                    onClick={() => void i18n.changeLanguage(id)}
+                    onClick={() => handleLanguage(id)}
                   >
                     {label}
                   </Chip>
@@ -161,11 +168,15 @@ export default function SettingsPage(): React.ReactElement {
               icon={Repeat}
               name="Categorías automáticas"
               meta={
-                activeRules === undefined
+                keywords === undefined
                   ? undefined
-                  : activeRules === 0
+                  : keywords === 0
                     ? 'Clasifica solos los comercios que se repiten'
-                    : plural(activeRules, 'regla activa', 'reglas activas')
+                    : plural(
+                        keywords,
+                        'comercio se clasifica solo',
+                        'comercios se clasifican solos',
+                      )
               }
               value="Ver"
               tone="action"
@@ -177,7 +188,14 @@ export default function SettingsPage(): React.ReactElement {
             <ListRow
               icon={Plug}
               name="Conexiones"
-              meta="Binance y otros servicios"
+              meta={
+                integrations &&
+                (!binance?.connected
+                  ? 'Binance, sin conectar'
+                  : binance.lastSyncStatus === 'error'
+                    ? 'Binance, no se pudo actualizar'
+                    : 'Binance, conectado')
+              }
               value="Gestionar"
               tone="action"
               to="/settings/integrations"

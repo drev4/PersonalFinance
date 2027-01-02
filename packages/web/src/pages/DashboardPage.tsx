@@ -2,6 +2,7 @@ import { endOfMonth, format, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Receipt, Repeat, Tags } from 'lucide-react';
 import type React from 'react';
+import { Link } from 'react-router-dom';
 import { MonthPlanCard } from '../components/dashboard/MonthPlanCard';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { Button } from '../components/ui/button';
@@ -54,7 +55,7 @@ export default function DashboardPage(): React.ReactElement {
     limit: 1,
   });
   const { data: categories = [] } = useCategories();
-  const { data: accounts = [] } = useAccounts();
+  const { data: accounts } = useAccounts();
   const tightBudgets = useMonthlyBudgetItems()
     .filter((item) => item.status !== 'ok')
     .sort((a, b) => b.percentageUsed - a.percentageUsed)
@@ -75,7 +76,7 @@ export default function DashboardPage(): React.ReactElement {
       (tx.type === 'expense'
         ? 'Sin categoría'
         : tx.type === 'income' && !tx.transferToAccountId
-          ? accounts.find((a) => a._id === tx.accountId)?.name
+          ? accounts?.find((a) => a._id === tx.accountId)?.name
           : getTransactionTypeLabel(tx));
     return [getDayLabel(tx.date), detail].filter(Boolean).join(' · ');
   }
@@ -105,6 +106,18 @@ export default function DashboardPage(): React.ReactElement {
               }}
             >
               Reintentar
+            </Button>
+          </div>
+        )}
+
+        {accounts?.length === 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-card bg-surface p-[18px] sm:px-6">
+            <p className="text-[15px]">
+              <strong className="block text-lg font-semibold">Prepara tu mes</strong>
+              Tres preguntas y sabrás cuánto puedes gastar.
+            </p>
+            <Button asChild>
+              <Link to="/welcome">Empezar</Link>
             </Button>
           </div>
         )}

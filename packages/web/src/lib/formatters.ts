@@ -46,6 +46,15 @@ export function formatMoney(
   return sign && rounded > 0 ? `+${text}` : text;
 }
 
+/** "€" */
+export function currencySymbol(currency: string): string {
+  return (
+    new Intl.NumberFormat('es-ES', { style: 'currency', currency })
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value ?? currency
+  );
+}
+
 // ─── Date ─────────────────────────────────────────────────────────────────────
 
 export function formatDate(

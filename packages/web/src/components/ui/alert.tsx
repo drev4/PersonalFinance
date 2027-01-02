@@ -3,12 +3,12 @@ import * as React from 'react';
 import { cn } from '../../lib/utils';
 
 const alertVariants = cva(
-  'relative w-full rounded-lg border px-4 py-3 text-sm [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-foreground [&>svg~*]:pl-7',
+  'relative w-full rounded-[14px] px-4 py-3 text-[15px] [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-foreground [&>svg~*]:pl-7',
   {
     variants: {
       variant: {
-        default: 'bg-blue-50 border-blue-200 text-blue-800',
-        destructive: 'bg-red-50 border-red-200 text-red-800',
+        default: 'bg-accent-soft text-ink',
+        destructive: 'bg-danger-soft text-danger',
       },
     },
     defaultVariants: {
@@ -47,7 +47,7 @@ const AlertDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn('text-sm [&_p]:leading-relaxed', className)} {...props} />
+  <div ref={ref} className={cn('text-[15px] leading-normal', className)} {...props} />
 ));
 AlertDescription.displayName = 'AlertDescription';
 

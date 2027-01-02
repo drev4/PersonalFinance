@@ -57,7 +57,10 @@ export function ListRow({
         </span>
         {meta && (
           <span
-            className={cn('text-[13px] leading-[1.35] text-ink-2', !fullMeta && 'line-clamp-2')}
+            className={cn(
+              'text-[13px] leading-[1.35] text-ink-2 [overflow-wrap:anywhere]',
+              !fullMeta && 'line-clamp-2',
+            )}
           >
             {meta}
           </span>

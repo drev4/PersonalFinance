@@ -10,6 +10,8 @@ interface DeleteActionProps {
   what: string;
   description: string;
   isPending: boolean;
+  /** Why it could not be done */
+  error?: string;
   onDelete: () => void;
 }
 
@@ -19,6 +21,7 @@ export function DeleteAction({
   what,
   description,
   isPending,
+  error,
   onDelete,
 }: DeleteActionProps): React.ReactElement {
   const [isConfirming, setIsConfirming] = useState(false);
@@ -40,6 +43,7 @@ export function DeleteAction({
         confirmLabel={label}
         description={description}
         isLoading={isPending}
+        error={error}
       />
     </>
   );

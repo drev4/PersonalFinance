@@ -87,6 +87,7 @@ const config: Config = {
         amber: warn,
         orange: warn,
       },
+      ringOffsetColor: { DEFAULT: 'var(--color-surface)' },
       borderRadius: {
         pill: '999px',
         card: 'var(--r-card)',

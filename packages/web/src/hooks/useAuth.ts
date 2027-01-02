@@ -22,8 +22,11 @@ import i18n from '../lib/i18n';
 import { useAuthStore, type SafeUser } from '../stores/authStore';
 
 export function useRegister(): UseMutationResult<AuthResponse, Error, RegisterData> {
+  const { setAuth } = useAuthStore();
+
   return useMutation<AuthResponse, Error, RegisterData>({
     mutationFn: register,
+    onSuccess: (data) => setAuth(data.user, data.accessToken), // PublicRoute redirects
   });
 }
 

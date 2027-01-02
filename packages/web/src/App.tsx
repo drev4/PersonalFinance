@@ -24,6 +24,7 @@ const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage'));
 const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage'));
+const WelcomePage = lazy(() => import('./pages/welcome/WelcomePage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const AccountsPage = lazy(() => import('./pages/accounts/AccountsPage'));
 const AccountDetailPage = lazy(() => import('./pages/accounts/AccountDetailPage'));
@@ -101,6 +102,7 @@ const router = createBrowserRouter(
 
       {/* Rutas protegidas con AppLayout */}
       <Route element={<ProtectedRoute />}>
+        <Route path="/welcome" element={<WelcomePage />} />
         <Route element={<AppLayout />}>
           {/* Errors inside a page keep the navigation on screen */}
           <Route errorElement={<RouteErrorBoundary />}>

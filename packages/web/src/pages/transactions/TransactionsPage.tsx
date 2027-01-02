@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Receipt, Search, Tags } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type React from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -22,7 +22,7 @@ import {
 } from '../../hooks/useTransactions';
 import { getDayLabel, groupByDay } from '../../lib/days';
 import { formatMoney, getSignedAmount, getTransactionTypeLabel } from '../../lib/formatters';
-import { getIcon } from '../../lib/icons';
+import { getTransactionIcon } from '../../lib/icons';
 import { ALL_TIME, getPeriodLabel, monthPeriod, recentMonths, type Period } from '../../lib/period';
 import type { Transaction } from '../../types/api';
 
@@ -45,6 +45,12 @@ function ListSkeleton(): React.ReactElement {
 }
 
 export default function TransactionsPage(): React.ReactElement {
+  const [searchParams] = useSearchParams();
+  // A movement opened from the search brings its own dates, so the page starts again
+  return <Transactions key={searchParams.get('movimiento')} />;
+}
+
+function Transactions(): React.ReactElement {
   const [searchParams, setSearchParams] = useSearchParams();
   const uncategorized = searchParams.get('sinCategoria') === '1';
   // Below this width the detail does not fit next to the list
@@ -62,7 +68,7 @@ export default function TransactionsPage(): React.ReactElement {
   const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState(searchParams.get('movimiento'));
   /** Movements classified in a row, for "2 de 3" */
   const [reviewed, setReviewed] = useState(0);
 
@@ -198,12 +204,6 @@ export default function TransactionsPage(): React.ReactElement {
         {extra.length > 0 && <span className="max-sm:hidden"> · {extra.join(' · ')}</span>}
       </>
     );
-  }
-
-  function iconOf(tx: Transaction): typeof Receipt {
-    if (tx.transferToAccountId || tx.type === 'transfer') return ArrowLeftRight;
-    const fallback = isClassifiable(tx) && !tx.categoryId ? Tags : Receipt;
-    return getIcon(categories.find((c) => c._id === tx.categoryId)?.icon, fallback);
   }
 
   const panel = selected && (
@@ -414,7 +414,7 @@ export default function TransactionsPage(): React.ReactElement {
                     {items.map((tx) => (
                       <ListRow
                         key={tx._id}
-                        icon={iconOf(tx)}
+                        icon={getTransactionIcon(tx, categories)}
                         name={tx.description}
                         meta={describe(tx)}
                         value={formatMoney(getSignedAmount(tx), tx.currency, { sign: true })}

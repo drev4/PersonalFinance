@@ -14,7 +14,7 @@ import {
 } from '../../hooks/useTransactions';
 import { amountToCents, cleanAmount } from '../../lib/amountInput';
 import { getApiErrorMessage } from '../../lib/apiError';
-import { formatMoney, isLiabilityType } from '../../lib/formatters';
+import { currencySymbol, formatMoney, isLiabilityType } from '../../lib/formatters';
 import { cn } from '../../lib/utils';
 import { useUiStore, type AddKind } from '../../stores/uiStore';
 import type { Account, BudgetItemProgress } from '../../types/api';
@@ -30,14 +30,6 @@ const KINDS: { id: AddKind; label: string; save: string }[] = [
   { id: 'income', label: 'Ingreso', save: 'Guardar ingreso' },
   { id: 'transfer', label: 'Traspaso', save: 'Guardar traspaso' },
 ];
-
-function currencySymbol(currency: string): string {
-  return (
-    new Intl.NumberFormat('es-ES', { style: 'currency', currency })
-      .formatToParts(0)
-      .find((part) => part.type === 'currency')?.value ?? currency
-  );
-}
 
 interface BudgetHintProps {
   item: BudgetItemProgress;

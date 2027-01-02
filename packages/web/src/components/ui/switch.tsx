@@ -7,10 +7,11 @@ export interface SwitchProps {
   disabled?: boolean;
   id?: string;
   className?: string;
+  'aria-label'?: string;
 }
 
 const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
-  ({ checked, onCheckedChange, disabled = false, id, className }, ref) => {
+  ({ checked, onCheckedChange, disabled = false, id, className, 'aria-label': ariaLabel }, ref) => {
     function handleClick(): void {
       if (!disabled) {
         onCheckedChange(!checked);
@@ -31,6 +32,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         role="switch"
         id={id}
         aria-checked={checked}
+        aria-label={ariaLabel}
         disabled={disabled}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
@@ -39,7 +41,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
           'transition-colors duration-200 ease-in-out',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2',
           'disabled:cursor-not-allowed disabled:opacity-50',
-          checked ? 'bg-primary-600' : 'bg-gray-200',
+          checked ? 'bg-accent' : 'bg-field-line',
           className,
         )}
       >
