@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseQueryResult, UseMutationResult } from '@tanstack/react-query';
 import {
   getNotifications,
@@ -8,8 +8,6 @@ import {
   deleteReadNotifications,
 } from '../api/notifications.api';
 import type { AppNotification, PaginatedResponse, UnreadCount } from '../types/api';
-
-const STALE_TIME = 1000 * 60 * 2; // 2 minutes
 
 export const notificationKeys = {
   all: ['notifications'] as const,
@@ -26,7 +24,9 @@ export function useNotifications(params?: {
   return useQuery({
     queryKey: notificationKeys.list(params),
     queryFn: () => getNotifications({ ...params, limit: 10 }),
-    staleTime: STALE_TIME,
+    // Always fresh when opened: the counter, which refreshes by itself, may be ahead
+    staleTime: 0,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -43,10 +43,8 @@ export function useMarkAsRead(): UseMutationResult<void, Error, string[]> {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: markAsRead,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
-      void queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount });
-    },
+    // Returned so that it stays pending until the list is up to date
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
   });
 }
 
@@ -54,10 +52,8 @@ export function useMarkAllAsRead(): UseMutationResult<void, Error, void> {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: markAllAsRead,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
-      void queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount });
-    },
+    // Returned so that it stays pending until the list is up to date
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
   });
 }
 
@@ -65,8 +61,7 @@ export function useDeleteReadNotifications(): UseMutationResult<void, Error, voi
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteReadNotifications,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
-    },
+    // Returned so that it stays pending until the list is up to date
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
   });
 }

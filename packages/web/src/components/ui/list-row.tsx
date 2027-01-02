@@ -7,6 +7,8 @@ interface ListRowProps {
   icon: LucideIcon;
   name: string;
   meta?: React.ReactNode;
+  /** For messages that must not be cut */
+  fullMeta?: boolean;
   /** Amount, or the verb of the row's action when `tone` is "action". */
   value?: string;
   /** Under the amount, such as the date it is due; small screens say it in `meta` */
@@ -17,6 +19,7 @@ interface ListRowProps {
   /** For what is already done */
   muted?: boolean;
   to?: string;
+  /** With `to`, what else happens on the way there */
   onClick?: () => void;
   /** Highlights the row whose detail is open */
   selected?: boolean;
@@ -27,6 +30,7 @@ export function ListRow({
   icon: Icon,
   name,
   meta,
+  fullMeta = false,
   value,
   side,
   mobileSide,
@@ -51,7 +55,13 @@ export function ListRow({
         >
           {name}
         </span>
-        {meta && <span className="line-clamp-2 text-[13px] leading-[1.35] text-ink-2">{meta}</span>}
+        {meta && (
+          <span
+            className={cn('text-[13px] leading-[1.35] text-ink-2', !fullMeta && 'line-clamp-2')}
+          >
+            {meta}
+          </span>
+        )}
       </span>
       {value && (
         <span
@@ -78,7 +88,7 @@ export function ListRow({
   );
   if (to) {
     return (
-      <Link to={to} className={interactive}>
+      <Link to={to} onClick={onClick} className={interactive}>
         {content}
       </Link>
     );

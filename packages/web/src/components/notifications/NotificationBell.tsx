@@ -2,6 +2,7 @@ import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import type React from 'react';
 import { useUnreadCount } from '../../hooks/useNotifications';
+import { Dialog, DialogTrigger } from '../ui/dialog';
 import { NotificationPanel } from './NotificationPanel';
 
 const FOCUS =
@@ -15,14 +16,10 @@ export function NotificationBell(): React.ReactElement {
   const label = count === 0 ? 'Avisos' : `${count} ${count === 1 ? 'aviso' : 'avisos'}`;
 
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setPanelOpen((open) => !open)}
+    <Dialog open={panelOpen} onOpenChange={setPanelOpen}>
+      <DialogTrigger
         className={`relative flex h-11 min-w-11 items-center justify-center rounded-full bg-surface text-[15px] font-semibold text-ink lg:border lg:border-line lg:px-5 ${FOCUS}`}
         aria-label={count === 0 ? 'Avisos' : `${label} sin leer`}
-        aria-expanded={panelOpen}
-        aria-haspopup="dialog"
       >
         <span className="hidden lg:inline">{label}</span>
         <Bell size={20} className="lg:hidden" aria-hidden="true" />
@@ -31,9 +28,9 @@ export function NotificationBell(): React.ReactElement {
             {count > 99 ? '99+' : count}
           </span>
         )}
-      </button>
-
+      </DialogTrigger>
+      {/* Mounted when it opens, to ask for what is new */}
       {panelOpen && <NotificationPanel onClose={() => setPanelOpen(false)} />}
-    </div>
+    </Dialog>
   );
 }
