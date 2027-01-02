@@ -23,17 +23,17 @@ const HistoryQuerySchema = z.object({
 });
 
 const CashflowQuerySchema = z.object({
-  months: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(24)
-    .default(6),
+  months: z.coerce.number().int().min(1).max(24).default(6),
 });
 
 const SpendingQuerySchema = z.object({
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
+  /** Adds the expenses without a category as one more item, with an empty categoryId */
+  includeUncategorized: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
 });
 
 const UpcomingQuerySchema = z.object({
@@ -44,19 +44,13 @@ const UpcomingQuerySchema = z.object({
 // Route registration
 // ---------------------------------------------------------------------------
 
-export async function registerDashboardRoutes(
-  fastify: FastifyInstance,
-): Promise<void> {
+export async function registerDashboardRoutes(fastify: FastifyInstance): Promise<void> {
   // GET /dashboard/net-worth
-  fastify.get(
-    '/dashboard/net-worth',
-    { preHandler: requireAuth },
-    async (request, reply) => {
-      const { userId } = request.user;
-      const data = await getNetWorth(userId);
-      return reply.send({ data });
-    },
-  );
+  fastify.get('/dashboard/net-worth', { preHandler: requireAuth }, async (request, reply) => {
+    const { userId } = request.user;
+    const data = await getNetWorth(userId);
+    return reply.send({ data });
+  });
 
   // GET /dashboard/net-worth/history
   fastify.get(
@@ -71,16 +65,12 @@ export async function registerDashboardRoutes(
   );
 
   // GET /dashboard/cashflow
-  fastify.get(
-    '/dashboard/cashflow',
-    { preHandler: requireAuth },
-    async (request, reply) => {
-      const { userId } = request.user;
-      const { months } = CashflowQuerySchema.parse(request.query);
-      const data = await getCashflow(userId, months);
-      return reply.send({ data });
-    },
-  );
+  fastify.get('/dashboard/cashflow', { preHandler: requireAuth }, async (request, reply) => {
+    const { userId } = request.user;
+    const { months } = CashflowQuerySchema.parse(request.query);
+    const data = await getCashflow(userId, months);
+    return reply.send({ data });
+  });
 
   // GET /dashboard/spending-by-category
   fastify.get(
@@ -88,14 +78,20 @@ export async function registerDashboardRoutes(
     { preHandler: requireAuth },
     async (request, reply) => {
       const { userId } = request.user;
-      const { from: fromRaw, to: toRaw } = SpendingQuerySchema.parse(request.query);
+      const {
+        from: fromRaw,
+        to: toRaw,
+        includeUncategorized,
+      } = SpendingQuerySchema.parse(request.query);
 
       // Default to current calendar month (UTC)
       const now = new Date();
       const from = fromRaw ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-      const to = toRaw ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
+      const to =
+        toRaw ??
+        new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
 
-      const data = await getSpendingByCategory(userId, from, to);
+      const data = await getSpendingByCategory(userId, from, to, includeUncategorized);
       return reply.send({ data });
     },
   );
@@ -113,24 +109,16 @@ export async function registerDashboardRoutes(
   );
 
   // GET /dashboard/health-score
-  fastify.get(
-    '/dashboard/health-score',
-    { preHandler: requireAuth },
-    async (request, reply) => {
-      const { userId } = request.user;
-      const data = await getHealthScore(userId);
-      return reply.send({ data });
-    },
-  );
+  fastify.get('/dashboard/health-score', { preHandler: requireAuth }, async (request, reply) => {
+    const { userId } = request.user;
+    const data = await getHealthScore(userId);
+    return reply.send({ data });
+  });
 
   // POST /dashboard/snapshot  — force snapshot for the authenticated user
-  fastify.post(
-    '/dashboard/snapshot',
-    { preHandler: requireAuth },
-    async (request, reply) => {
-      const { userId } = request.user;
-      await takeNetWorthSnapshot(userId);
-      return reply.send({ data: { ok: true } });
-    },
-  );
+  fastify.post('/dashboard/snapshot', { preHandler: requireAuth }, async (request, reply) => {
+    const { userId } = request.user;
+    await takeNetWorthSnapshot(userId);
+    return reply.send({ data: { ok: true } });
+  });
 }

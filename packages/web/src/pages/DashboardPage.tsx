@@ -1,4 +1,4 @@
-import { endOfMonth, format, startOfMonth, subDays } from 'date-fns';
+import { endOfMonth, format, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Receipt, Repeat, Tags } from 'lucide-react';
 import type React from 'react';
@@ -14,6 +14,7 @@ import { useMonthlyBudgetItems } from '../hooks/useBudgets';
 import { useCategories } from '../hooks/useCategories';
 import { useMonthPlan } from '../hooks/useMonthPlan';
 import { useTransactions } from '../hooks/useTransactions';
+import { capitalise, getDayLabel, toLocalDay } from '../lib/days';
 import { formatMoney, getSignedAmount, getTransactionTypeLabel } from '../lib/formatters';
 import { getIcon } from '../lib/icons';
 import { useAuthStore } from '../stores/authStore';
@@ -21,23 +22,6 @@ import { useUiStore } from '../stores/uiStore';
 import type { Transaction } from '../types/api';
 
 const MAX_PENDING = 4;
-
-function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** Dates are stored as midnight UTC: read the calendar day, not the instant. */
-function toLocalDay(iso: string): Date {
-  return new Date(`${iso.slice(0, 10)}T12:00:00`);
-}
-
-function getDayLabel(iso: string): string {
-  const day = iso.slice(0, 10);
-  const now = new Date();
-  if (day === format(now, 'yyyy-MM-dd')) return 'Hoy';
-  if (day === format(subDays(now, 1), 'yyyy-MM-dd')) return 'Ayer';
-  return format(toLocalDay(iso), "d 'de' MMMM", { locale: es });
-}
 
 function RowsSkeleton(): React.ReactElement {
   return (

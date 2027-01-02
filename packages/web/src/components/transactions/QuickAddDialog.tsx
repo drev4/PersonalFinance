@@ -23,14 +23,13 @@ import { Chip } from '../ui/chip';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { CategoryChips } from './CategoryChips';
 
 const KINDS: { id: AddKind; label: string; save: string }[] = [
   { id: 'expense', label: 'Gasto', save: 'Guardar gasto' },
   { id: 'income', label: 'Ingreso', save: 'Guardar ingreso' },
   { id: 'transfer', label: 'Traspaso', save: 'Guardar traspaso' },
 ];
-
-const SUGGESTED_CATEGORIES = 5;
 
 function currencySymbol(currency: string): string {
   return (
@@ -108,19 +107,17 @@ function QuickAddForm({ initialKind }: { initialKind: AddKind }): React.ReactEle
   const [note, setNote] = useState('');
   const [open, setOpen] = useState<'date' | 'account' | null>(null);
   const [showNote, setShowNote] = useState(false);
-  const [showAllCategories, setShowAllCategories] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const amountRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => amountRef.current?.focus(), []);
 
   const accounts = useMemo(() => (allAccounts ?? []).filter((a) => a.isActive), [allAccounts]);
-  const history = useMemo(() => recent?.data ?? [], [recent]);
 
   // The account used last, as most movements repeat it
   const account =
     accounts.find((a) => a._id === chosenAccountId) ??
-    accounts.find((a) => a._id === history[0]?.accountId) ??
+    accounts.find((a) => a._id === recent?.data[0]?.accountId) ??
     accounts.find((a) => !isLiabilityType(a.type)) ??
     accounts[0];
   const destinations = accounts.filter((a) => a._id !== account?._id);
@@ -128,20 +125,7 @@ function QuickAddForm({ initialKind }: { initialKind: AddKind }): React.ReactEle
   const needsRate =
     kind === 'transfer' && !!account && !!toAccount && account.currency !== toAccount.currency;
 
-  // Most used first
-  const kindCategories = useMemo(() => {
-    const uses = new Map<string, number>();
-    for (const tx of history) {
-      if (tx.categoryId) uses.set(tx.categoryId, (uses.get(tx.categoryId) ?? 0) + 1);
-    }
-    return categories
-      .filter((c) => c.type === kind && c.isActive)
-      .sort((a, b) => (uses.get(b._id) ?? 0) - (uses.get(a._id) ?? 0));
-  }, [categories, history, kind]);
-  const category = kindCategories.find((c) => c._id === categoryId);
-  const visibleCategories = showAllCategories
-    ? kindCategories
-    : kindCategories.filter((c, i) => i < SUGGESTED_CATEGORIES || c === category);
+  const category = categories.find((c) => c._id === categoryId && c.type === kind);
 
   const cents = amountToCents(amount);
   const currency = account?.currency ?? 'EUR';
@@ -313,27 +297,7 @@ function QuickAddForm({ initialKind }: { initialKind: AddKind }): React.ReactEle
               )}
             </>
           ) : (
-            kindCategories.length > 0 && (
-              <div role="group" aria-label="Categoría">
-                <p className="mb-2.5 text-[15px] font-semibold">
-                  {kind === 'expense' ? '¿En qué?' : '¿De dónde viene?'}
-                </p>
-                <div className="flex max-h-60 flex-wrap gap-2 overflow-y-auto">
-                  {visibleCategories.map((c) => (
-                    <Chip
-                      key={c._id}
-                      active={c === category}
-                      onClick={() => setCategoryId(c === category ? '' : c._id)}
-                    >
-                      {c.name}
-                    </Chip>
-                  ))}
-                  {visibleCategories.length < kindCategories.length && (
-                    <Chip onClick={() => setShowAllCategories(true)}>Ver todas</Chip>
-                  )}
-                </div>
-              </div>
-            )
+            <CategoryChips type={kind} value={category?._id ?? ''} onChange={setCategoryId} />
           )}
 
           {budgetItem && cents > 0 && (

@@ -295,6 +295,28 @@ describe('getSpendingByCategory()', () => {
     expect(result).toEqual([]);
   });
 
+  it('adds the expenses without a category only when asked to', async () => {
+    const cat = await makeCategory({ name: 'Food' });
+    const account = await makeAccount({ type: 'checking', currentBalance: 100_000 });
+    const base = {
+      type: 'expense' as const,
+      date: new Date('2026-04-10T12:00:00Z'),
+      accountId: account._id,
+    };
+    await makeTransaction({ ...base, amount: 5_000, categoryId: cat._id });
+    await makeTransaction({ ...base, amount: 1_000 });
+
+    const from = new Date('2026-04-01T00:00:00Z');
+    const to = new Date('2026-04-30T23:59:59Z');
+    expect(await getSpendingByCategory(FAKE_USER_ID, from, to)).toHaveLength(1);
+
+    const all = await getSpendingByCategory(FAKE_USER_ID, from, to, true);
+    expect(all.map((item) => [item.categoryId, item.name, item.total])).toEqual([
+      [cat._id.toHexString(), 'Food', 5_000],
+      ['', 'Sin categoría', 1_000],
+    ]);
+  });
+
   it('aggregates spending per category and enriches with category metadata', async () => {
     const cat = await makeCategory({ name: 'Food', color: '#FF5733', icon: 'fork' });
     const account = await makeAccount({ type: 'checking', currentBalance: 100_000 });

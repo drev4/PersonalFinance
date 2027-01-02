@@ -6,12 +6,14 @@ import { cn } from '../../lib/utils';
 interface ListRowProps {
   icon: LucideIcon;
   name: string;
-  meta?: string;
+  meta?: React.ReactNode;
   /** Amount, or the verb of the row's action when `tone` is "action". */
   value?: string;
   tone?: 'default' | 'income' | 'action';
   to?: string;
   onClick?: () => void;
+  /** Highlights the row whose detail is open */
+  selected?: boolean;
 }
 
 /** A movement, payment or task: icon, name, detail and something on the right. */
@@ -23,6 +25,7 @@ export function ListRow({
   tone = 'default',
   to,
   onClick,
+  selected = false,
 }: ListRowProps): React.ReactElement {
   const content = (
     <>
@@ -67,7 +70,12 @@ export function ListRow({
   }
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={interactive}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-current={selected || undefined}
+        className={cn(interactive, selected && '-mx-3 w-[calc(100%+1.5rem)] bg-accent-soft px-3')}
+      >
         {content}
       </button>
     );

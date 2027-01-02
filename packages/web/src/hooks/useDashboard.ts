@@ -68,6 +68,15 @@ export function useDashboardSpendingByCategory(
   });
 }
 
+/** All the spending between two days (yyyy-MM-dd, both included), also without a category. */
+export function useSpending(from: string, to: string): UseQueryResult<CategorySpendingItem[]> {
+  return useQuery({
+    queryKey: [...dashboardKeys.spendingByCategory(from, to), 'all'],
+    queryFn: () => getDashboardSpendingByCategory(from, `${to}T23:59:59.999Z`, true),
+    staleTime: STALE_TIME,
+  });
+}
+
 export function useUpcomingRecurring(days = 30): UseQueryResult<Transaction[]> {
   return useQuery({
     queryKey: dashboardKeys.upcomingRecurring(days),

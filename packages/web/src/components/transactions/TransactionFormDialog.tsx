@@ -28,7 +28,6 @@ const transactionSchema = z.object({
   date: z.string().min(1, 'La fecha es obligatoria'),
   accountId: z.string().min(1, 'Selecciona una cuenta'),
   categoryId: z.string().optional(),
-  notes: z.string().optional(),
 });
 
 type TransactionFormValues = z.infer<typeof transactionSchema>;
@@ -67,7 +66,6 @@ export function TransactionFormDialog({
       date: today,
       accountId: '',
       categoryId: '',
-      notes: '',
     },
   });
 
@@ -79,7 +77,6 @@ export function TransactionFormDialog({
         date: transaction.date.slice(0, 10),
         accountId: transaction.accountId,
         categoryId: transaction.categoryId ?? '',
-        notes: '',
       });
       setTags(transaction.tags);
     } else if (open && !transaction) {
@@ -89,7 +86,6 @@ export function TransactionFormDialog({
         date: today,
         accountId: accounts?.[0]?._id ?? '',
         categoryId: '',
-        notes: '',
       });
       setTags([]);
     }
@@ -221,7 +217,7 @@ export function TransactionFormDialog({
                 <FormItem>
                   <FormLabel>Cuenta *</FormLabel>
                   <FormControl>
-                    <Select {...field}>
+                    <Select {...field} disabled={isEdit}>
                       <option value="">Selecciona una cuenta</option>
                       {accounts?.map((a) => (
                         <option key={a._id} value={a._id}>
@@ -288,25 +284,6 @@ export function TransactionFormDialog({
                 />
               </div>
             </div>
-
-            {/* Notes */}
-            <FormField
-              control={form.control}
-              name="notes"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Notas</FormLabel>
-                  <FormControl>
-                    <textarea
-                      className="flex min-h-[70px] w-full rounded-md border border-gray-300 bg-surface px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
-                      placeholder="Notas adicionales..."
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
 
             <DialogFooter>
               <DialogClose asChild>

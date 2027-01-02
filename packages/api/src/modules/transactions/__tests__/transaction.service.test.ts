@@ -711,6 +711,35 @@ describe('getTransactions() — filters', () => {
     expect(result.data[0]!.accountId.toHexString()).toBe(accountId);
   });
 
+  it.each(['24,80', '24.8', '−24,80 €'])('finds movements by amount: %s', async (search) => {
+    await createTx({ amount: 2480, description: 'Market' });
+    await createTx({ amount: 9900, description: 'Bar 24,80' });
+    await createTx({ amount: 2400, description: 'Other' });
+
+    const result = await getTransactions(FAKE_USER_ID, { search });
+    const found = result.data.map((tx) => tx.description);
+    expect(found).toContain('Market');
+    expect(found).not.toContain('Other');
+  });
+
+  it('reads the dot of a grouped amount as thousands', async () => {
+    await createTx({ amount: 120000, description: 'Rent' });
+    await createTx({ amount: 120, description: 'Coffee' });
+
+    const result = await getTransactions(FAKE_USER_ID, { search: '1.200' });
+    expect(result.data.map((tx) => tx.description)).toEqual(['Rent']);
+  });
+
+  it('pages through movements of the same day without repeating any', async () => {
+    const date = new Date('2024-06-01');
+    for (let i = 0; i < 6; i++) await createTx({ date, description: `Tx ${i}` });
+
+    const pages = await Promise.all(
+      [1, 2, 3].map((page) => getTransactions(FAKE_USER_ID, { page, limit: 2 })),
+    );
+    expect(new Set(pages.flatMap((p) => p.data.map((tx) => tx.description))).size).toBe(6);
+  });
+
   it('filters the income and expenses without a category', async () => {
     const [from, to] = [await makeAccount(), await makeAccount()];
     const base = {

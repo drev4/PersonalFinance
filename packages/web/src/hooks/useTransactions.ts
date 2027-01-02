@@ -1,5 +1,10 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { UseQueryResult, UseMutationResult } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import type {
+  InfiniteData,
+  UseInfiniteQueryResult,
+  UseQueryResult,
+  UseMutationResult,
+} from '@tanstack/react-query';
 import {
   getTransactions,
   createTransaction,
@@ -43,6 +48,19 @@ export function useTransactions(
   return useQuery({
     queryKey: transactionKeys.list(filters),
     queryFn: () => getTransactions(filters),
+    staleTime: STALE_TIME,
+  });
+}
+
+/** The list one page after another, for "show more". */
+export function useTransactionPages(
+  filters: Omit<TransactionFilters, 'page'>,
+): UseInfiniteQueryResult<InfiniteData<PaginatedResponse<Transaction>>> {
+  return useInfiniteQuery({
+    queryKey: [...transactionKeys.lists(), 'pages', filters],
+    queryFn: ({ pageParam }) => getTransactions({ ...filters, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: ({ meta }) => (meta.page < meta.totalPages ? meta.page + 1 : undefined),
     staleTime: STALE_TIME,
   });
 }

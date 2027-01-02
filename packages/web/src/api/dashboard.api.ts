@@ -13,13 +13,10 @@ export async function getDashboardNetWorth(): Promise<NetWorthSummary> {
   return response.data.data;
 }
 
-export async function getNetWorthHistory(
-  period: NetWorthHistoryPeriod,
-): Promise<NetWorthPoint[]> {
-  const response = await apiClient.get<{ data: NetWorthPoint[] }>(
-    '/dashboard/net-worth/history',
-    { params: { period } },
-  );
+export async function getNetWorthHistory(period: NetWorthHistoryPeriod): Promise<NetWorthPoint[]> {
+  const response = await apiClient.get<{ data: NetWorthPoint[] }>('/dashboard/net-worth/history', {
+    params: { period },
+  });
   return response.data.data;
 }
 
@@ -33,19 +30,19 @@ export async function getDashboardCashflow(months: number): Promise<CashflowMont
 export async function getDashboardSpendingByCategory(
   from: string,
   to: string,
+  includeUncategorized = false,
 ): Promise<CategorySpendingItem[]> {
   const response = await apiClient.get<{ data: CategorySpendingItem[] }>(
     '/dashboard/spending-by-category',
-    { params: { from, to } },
+    { params: { from, to, ...(includeUncategorized && { includeUncategorized }) } },
   );
   return response.data.data;
 }
 
 export async function getUpcomingRecurring(days = 30): Promise<Transaction[]> {
-  const response = await apiClient.get<{ data: Transaction[] }>(
-    '/dashboard/upcoming-recurring',
-    { params: { days } },
-  );
+  const response = await apiClient.get<{ data: Transaction[] }>('/dashboard/upcoming-recurring', {
+    params: { days },
+  });
   return response.data.data;
 }
 
